@@ -392,8 +392,9 @@ def _fazer_login(page) -> None:
     if not (ONVIO_USER and ONVIO_PASS):
         raise RuntimeError("defina as variáveis de ambiente GESTTA_USUARIO e GESTTA_SENHA")
     log("Fazendo login no Onvio...")
-    campo_email = page.get_by_role("textbox", name="E-mail")
-    campo_senha = page.locator("input[type=password]")
+    # A página tem formulários escondidos (troca de senha, login antigo): vale só o campo visível.
+    campo_email = page.get_by_role("textbox", name="E-mail").and_(page.locator("input:visible")).first
+    campo_senha = page.locator("input[type=password]:visible").first
 
     # Tela inicial: o botão "Entrar" leva ao formulário. Se o campo de
     # e-mail (ou o de senha) já estiver na tela, esse clique é pulado.

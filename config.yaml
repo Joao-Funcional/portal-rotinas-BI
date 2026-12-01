@@ -1,0 +1,20 @@
+# Ambiente de VALIDAÇÃO: os arquivos vão para pastas locais que espelham o SharePoint
+# (Documentos/Outsourcing/Fontes de Dados). Nada é enviado ao SharePoint nesta versão.
+ambiente: validacao
+
+pastas:
+  saida: C:\RotinasBI\saida     # mesma estrutura de "Fontes de Dados" (BI_SATISFACAO_ONVIO\...)
+  logs: C:\RotinasBI\logs
+  dados: C:\RotinasBI\dados     # base dos Chamados (chamados.db)
+
+email:
+  para: [joao.silva@funcional.com]    # resumo de cada rotina
+  erros: [joao.silva@funcional.com]   # recebem também os e-mails de erro
+
+calendario:
+  # Feriados nacionais fixos já estão no código. Móveis considerados como dia não útil:
+  feriados_moveis: [carnaval, sexta_santa, corpus_christi]
+  feriados_extras: []                 # AAAA-MM-DD (feriados locais, emendas)
+
+volumetria:
+  dia_util_minimo: 6                  # roda a partir do 6º dia útil (depois do 5º)

@@ -1,12 +1,45 @@
 # Portal de Rotinas BI
 
-Executa as rotinas de dados do BI (Gestta, Satisfação Onvio, Volumetria TP, Chamados Onvio) e acompanha cada entrega até a confirmação no SharePoint.
+Executa as rotinas de dados do BI (Satisfação Onvio, Volumetria TP, Chamados Onvio; depois o Gestta diário) e confere cada arquivo gerado.
 
-Em construção. Endpoints descobertos: [docs/descobertas_api.md](docs/descobertas_api.md).
+**Versão atual: validação.** Os arquivos vão para `C:\RotinasBI\saida`, com a mesma estrutura de
+`Documentos/Outsourcing/Fontes de Dados` do SharePoint. Nada é enviado ao SharePoint.
+Endpoints descobertos: [docs/descobertas_api.md](docs/descobertas_api.md).
 
-## Credenciais
-Ficam em variáveis de ambiente do Windows, nunca no repositório:
-- `GESTTA_USUARIO`, `GESTTA_SENHA`: conta do Onvio
-- `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET`: app "Portal Rotinas BI" no Entra
+## Instalação no servidor
+```powershell
+git clone https://github.com/Joao-Funcional/portal-rotinas-BI.git C:\RotinasBI\portal
+cd C:\RotinasBI\portal
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m playwright install chromium
+```
+Atualizar depois: `git pull` na mesma pasta.
 
-A pasta `dados/` (sessão do Onvio, cache, banco) e a pasta `descoberta/` (capturas com dados de clientes) não são versionadas.
+## Credenciais (variáveis de ambiente do usuário que roda as rotinas)
+| Variável | Uso |
+|---|---|
+| `GESTTA_USUARIO`, `GESTTA_SENHA` | login no Onvio/Gestta |
+| `SMTP_HOST`, `SMTP_PORTA`, `SMTP_USUARIO`, `SMTP_SENHA`, `SMTP_REMETENTE` | e-mails de resultado (`SMTP_REMETENTE` é opcional) |
+| `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET` | só na versão de produção (envio ao SharePoint) |
+
+Nunca vão para o repositório: `dados/` (sessão do Onvio) e `descoberta/` (capturas com dados de clientes).
+
+## Execução
+```powershell
+.venv\Scripts\python executar.py satisfacao                 # mês anterior; --competencia 2026-11 para outro
+.venv\Scripts\python executar.py volumetria                 # só a partir do 6º dia útil; --forcar para testar antes
+.venv\Scripts\python executar.py chamados                   # 1ª vez: carga completa; depois incremental
+.venv\Scripts\python executar.py chamados --completa        # baixa todos os chamados de novo
+.venv\Scripts\python executar.py todas
+```
+`--sem-email` não envia e-mails. Registro: `C:\RotinasBI\logs\rotinas.log`. Base dos chamados: `C:\RotinasBI\dados\chamados.db`.
+
+Se o login do Onvio pedir verificação (MFA, dispositivo novo): `.venv\Scripts\python conectores\onvio_auth.py --novo --visivel`.
+
+## Saída
+| Rotina | Arquivo |
+|---|---|
+| Satisfação | `BI_SATISFACAO_ONVIO\RELATORIO_*\MMAAAA.pdf` (8 pastas). Mês sem avaliações: só informa, sem arquivo. |
+| Volumetria | `BI_SATISFACAO_ONVIO\VOLUMETRIA_TAREFAS\Gestta_Tarefas MM-AAAA.xlsx` |
+| Chamados | `BI_SATISFACAO_ONVIO\CHAMADOS\` 8 arquivos (`solicitações_gerais.xlsx`, `empregados.xlsx`...) |

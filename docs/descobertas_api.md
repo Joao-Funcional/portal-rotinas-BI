@@ -111,8 +111,13 @@ Cruzado com a grade da tela em 01/12/2026. **Os códigos variam por endpoint.**
 | 4 | Respondido | Respondido pelo Cliente | — |
 | 5 | **Concluído** | Cadastro efetuado | Aguardando resposta |
 | 6 | — | **Concluído** | Aguardando correção |
-| 7 | Encaminhado para outro usuário | — | — |
+| 7 | Encaminhado para outro usuário | Encaminhado para outro usuário | — |
 | 8 | Em análise interna | — | **Concluído** |
+
+Rubricas código 4: ainda sem nome confirmado (9 chamados em 01/12/2026, ex.: ID 4837). Sai como "Código desconhecido 4" com alerta.
+Tipo de Lançamento: `MONTHLY` = Mensal, `WAGE_ADVANCE` = Adiantamento.
+Datas digitadas com ano errado existem no Onvio (ex.: 5202): o xlsx grava como data do Python, sem o pandas.
+Planilha manual antiga de empregados: do ID 3720 em diante o nome do funcionário estava na coluna "Apelido"; a rotina grava no padrão correto (Empregado = nome).
 
 Código desconhecido = alerta no portal. Não se assume nenhum nome para ele.
 
