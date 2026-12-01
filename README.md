@@ -11,7 +11,7 @@ Endpoints descobertos: [docs/descobertas_api.md](docs/descobertas_api.md).
 git clone https://github.com/Joao-Funcional/portal-rotinas-BI.git C:\RotinasBI\portal
 cd C:\RotinasBI\portal
 python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m pip install --only-binary=:all: -r requirements.txt
 .venv\Scripts\python -m playwright install chromium
 ```
 Atualizar depois: `git pull` na mesma pasta.
