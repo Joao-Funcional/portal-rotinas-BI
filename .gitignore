@@ -1,0 +1,6 @@
+dados/
+descoberta/
+__pycache__/
+*.pyc
+ms-playwright/
+.venv/
