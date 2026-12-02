@@ -12,6 +12,7 @@ from urllib.parse import quote
 
 import numpy as np
 import requests
+from openpyxl import load_workbook
 
 from conectores.onvio_auth import variavel_ambiente
 from nucleo.registro import log
@@ -48,10 +49,22 @@ def _sem_metadados(conteudo: bytes) -> dict | None:
     try:
         with zipfile.ZipFile(io.BytesIO(conteudo)) as z:
             return {n: z.read(n) for n in z.namelist()
-                    if not n.startswith(("docProps/", "customXml/", "[trash]/")) and not n.endswith(".rels")
-                    and n != "[Content_Types].xml"}
+                    if not n.startswith(("docProps/", "customXml/", "[trash]/")) and not n.endswith((".rels", "/"))
+                    and n != "[Content_Types].xml"}         # "/": entradas de pasta, que o SharePoint descarta
     except zipfile.BadZipFile:
         return None
+
+
+def _valores(conteudo: bytes) -> list | None:
+    """Abas e valores de todas as células de uma planilha (None se não for xlsx)."""
+    try:
+        wb = load_workbook(io.BytesIO(conteudo), read_only=True)
+    except Exception:
+        return None
+    try:
+        return [(ws.title, list(ws.iter_rows(values_only=True))) for ws in wb.worksheets]
+    finally:
+        wb.close()
 
 
 class SharePoint:
@@ -163,9 +176,15 @@ class SharePoint:
         # Nesse caso confere o conteúdo (planilhas e estilos), ignorando só as propriedades.
         local = _sem_metadados(conteudo)
         if local is not None:
-            remoto = _sem_metadados(self._get(f"{self.drive}/root:/{self._caminho(relativo)}:/content").content)
-            if remoto == local:
+            baixado = self._get(f"{self.drive}/root:/{self._caminho(relativo)}:/content").content
+            if _sem_metadados(baixado) == local:
                 item["_observacao"] = "o SharePoint atualizou as propriedades do documento; conteúdo idêntico"
+                return item
+            # Planilha que vem pronta de fora (ex.: exportação de clientes do Gestta) pode ser regravada inteira
+            # pelo SharePoint; o que importa para o BI são as abas e os valores, que precisam ser idênticos.
+            valores = _valores(conteudo)
+            if valores is not None and _valores(baixado) == valores:
+                item["_observacao"] = "o SharePoint regravou a estrutura da planilha; abas e valores idênticos"
                 return item
         raise FalhaNoSharePoint(f"o arquivo no SharePoint não confere com o gerado "
                                 f"(tamanho {item.get('size')} x {len(conteudo)}, hash {hash_remoto} x {esperado})")
