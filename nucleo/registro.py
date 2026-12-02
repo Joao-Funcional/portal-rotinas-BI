@@ -1,4 +1,5 @@
 """Log em arquivo + console, e coleta dos avisos (WARNING) de cada entrega para o e-mail."""
+import getpass
 import logging
 import sys
 
@@ -15,13 +16,28 @@ class Coletor(logging.Handler):
             self.avisos.append(registro.getMessage())
 
 
+def _arquivo() -> tuple[logging.Handler | None, str]:
+    """rotinas.log; se estiver bloqueado ou sem permissão, um arquivo do usuário atual. A rotina nunca para por causa do log."""
+    falhas = []
+    for nome in ("rotinas.log", f"rotinas_{getpass.getuser()}.log"):
+        try:
+            return logging.FileHandler(LOGS / nome, encoding="utf-8"), "; ".join(falhas)
+        except OSError as exc:
+            falhas.append(f"{nome}: {exc}")
+    return None, "; ".join(falhas)
+
+
 coletor = Coletor()
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+arquivo, _falha = _arquivo()
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
-    handlers=[logging.FileHandler(LOGS / "rotinas.log", encoding="utf-8"), logging.StreamHandler(sys.stdout), coletor],
+    handlers=[h for h in (arquivo, logging.StreamHandler(sys.stdout)) if h],
 )
 log = logging.getLogger("rotinas")
+if _falha:
+    log.warning("Log sem acesso (%s); gravando em %s", _falha, arquivo.baseFilename if arquivo else "só na tela")
+logging.getLogger().addHandler(coletor)
 
 
 def coletar() -> list[str]:
