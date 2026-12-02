@@ -14,8 +14,10 @@ import numpy as np
 import requests
 
 from conectores.onvio_auth import variavel_ambiente
+from nucleo.registro import log
 
 G = "https://graph.microsoft.com/v1.0"
+ESPERA_BLOQUEIO = 15                        # minutos esperando um arquivo aberto por alguém ser liberado
 LIMITE_PUT = 4 * 1024 * 1024                # acima disso, sessão de upload
 PEDACO = 10 * 320 * 1024                    # múltiplo de 320 KiB, como o Graph exige
 
@@ -110,28 +112,41 @@ class SharePoint:
         return quote(f"{self.raiz}/{relativo.strip('/')}")
 
     def enviar(self, conteudo: bytes, relativo: str) -> dict:
-        """Envia (substituindo) e confirma. Devolve o item do SharePoint (webUrl, size...)."""
-        caminho = self._caminho(relativo)
+        """Envia (substituindo) e confirma. Devolve o item do SharePoint (webUrl, size...).
+        Arquivo aberto por alguém (HTTP 423, ex.: no Excel): espera ser liberado, por até ESPERA_BLOQUEIO minutos."""
+        for minuto in range(ESPERA_BLOQUEIO + 1):
+            r = self._subir(conteudo, self._caminho(relativo))
+            if r is None:
+                return self.confirmar(conteudo, relativo)
+            if r.status_code != 423:
+                raise FalhaNoSharePoint(f"envio recusado (HTTP {r.status_code}): {r.text[:300]}")
+            if minuto == 0:
+                log.warning("%s está aberto no SharePoint (bloqueado); aguardando a liberação.", relativo)
+            if minuto < ESPERA_BLOQUEIO:
+                time.sleep(60)
+        raise FalhaNoSharePoint(f"o arquivo ficou bloqueado no SharePoint por mais de {ESPERA_BLOQUEIO} minutos "
+                                f"(aberto por alguém, ex.: no Excel). Feche o arquivo; a próxima execução envia de novo.")
+
+    def _subir(self, conteudo: bytes, caminho: str) -> requests.Response | None:
+        """Envia o conteúdo; devolve None se deu certo ou a resposta da recusa."""
         if len(conteudo) <= LIMITE_PUT:
             r = self._pedir("PUT", f"{self.drive}/root:/{caminho}:/content", data=conteudo,
                             headers={"Content-Type": "application/octet-stream"})
+            return None if r.ok else r
+        r = self._pedir("POST", f"{self.drive}/root:/{caminho}:/createUploadSession",
+                        json={"item": {"@microsoft.graph.conflictBehavior": "replace"}})
+        if not r.ok:
+            return r
+        url = r.json()["uploadUrl"]                         # URL pré-autenticada: sem o Authorization
+        for ini in range(0, len(conteudo), PEDACO):
+            parte = conteudo[ini:ini + PEDACO]
+            fim = ini + len(parte) - 1
+            r = requests.put(url, data=parte, timeout=300, headers={
+                "Content-Length": str(len(parte)), "Content-Range": f"bytes {ini}-{fim}/{len(conteudo)}"})
             if not r.ok:
-                raise FalhaNoSharePoint(f"envio recusado (HTTP {r.status_code}): {r.text[:300]}")
-        else:
-            r = self._pedir("POST", f"{self.drive}/root:/{caminho}:/createUploadSession",
-                            json={"item": {"@microsoft.graph.conflictBehavior": "replace"}})
-            if not r.ok:
-                raise FalhaNoSharePoint(f"sessão de upload recusada (HTTP {r.status_code}): {r.text[:300]}")
-            url = r.json()["uploadUrl"]                     # URL pré-autenticada: sem o Authorization
-            for ini in range(0, len(conteudo), PEDACO):
-                parte = conteudo[ini:ini + PEDACO]
-                fim = ini + len(parte) - 1
-                r = requests.put(url, data=parte, timeout=300, headers={
-                    "Content-Length": str(len(parte)), "Content-Range": f"bytes {ini}-{fim}/{len(conteudo)}"})
-                if not r.ok:
-                    requests.delete(url, timeout=60)
-                    raise FalhaNoSharePoint(f"falha no envio do trecho {ini}-{fim} (HTTP {r.status_code}): {r.text[:300]}")
-        return self.confirmar(conteudo, relativo)
+                requests.delete(url, timeout=60)
+                return r
+        return None
 
     def confirmar(self, conteudo: bytes, relativo: str) -> dict:
         url = f"{self.drive}/root:/{self._caminho(relativo)}?$select=name,size,file,webUrl,lastModifiedDateTime"
