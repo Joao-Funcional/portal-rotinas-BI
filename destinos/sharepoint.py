@@ -5,6 +5,7 @@ Confirmação: depois do envio, lê o item no SharePoint e compara tamanho e qui
 """
 import base64
 import io
+import json
 import time
 import zipfile
 from urllib.parse import quote
@@ -91,8 +92,19 @@ class SharePoint:
     def _get(self, url: str) -> requests.Response:
         r = self._pedir("GET", url)
         if not r.ok:
-            raise FalhaNoSharePoint(f"HTTP {r.status_code} em {url.split('?')[0]}: {r.text[:300]}")
+            raise FalhaNoSharePoint(f"HTTP {r.status_code} em {url.split('?')[0]}: {r.text[:300]}"
+                                    + (f"\nToken: {self._quem()}" if r.status_code == 403 else ""))
         return r
+
+    def _quem(self) -> str:
+        """App, locatário e permissões do token atual (nenhum segredo), para diagnosticar acesso negado."""
+        try:
+            corpo = self.s.headers["Authorization"].split()[1].split(".")[1]
+            c = json.loads(base64.urlsafe_b64decode(corpo + "=" * (-len(corpo) % 4)))
+            return (f"app={c.get('app_displayname')} appid=...{str(c.get('appid'))[-4:]} "
+                    f"tenant=...{str(c.get('tid'))[-4:]} roles={c.get('roles')}")
+        except Exception as e:
+            return f"não foi possível ler ({e})"
 
     def _caminho(self, relativo: str) -> str:
         return quote(f"{self.raiz}/{relativo.strip('/')}")
