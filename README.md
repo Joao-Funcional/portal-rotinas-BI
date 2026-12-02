@@ -70,12 +70,10 @@ Se o login do Onvio pedir verificação (MFA, dispositivo novo): `.venv\Scripts\
 | Chamados | `BI_SATISFACAO_ONVIO\CHAMADOS\` 8 arquivos (`solicitações_gerais.xlsx`, `empregados.xlsx`...) |
 | Gestta | `BI_MONITOR_GUIAS\Gestta_Tarefas.xlsx` e `BI_ATIVIDADES\` (`Gestta_Tarefas`, `Gestta_Horas`, `gestta-clientes`, históricos) |
 
-### Gestta: virada da rotina antiga
-`gestta.destino` no `config.yaml` começa como `pasta`: a rotina nova grava só em `C:\RotinasBI\saida`, para
-comparar com `C:\Gestta` enquanto a rotina antiga continua rodando. Para virar:
-1. desativar as tarefas antigas do Gestta no Agendador;
-2. trocar `gestta.destino` para `sharepoint` (e conferir `atividades`/`guias`, caminhos dentro de "Fontes de Dados");
-3. fazer a troca no repositório e dar `git pull` no servidor (editar só no servidor gera conflito no próximo pull).
+### Gestta
+Envia ao SharePoint desde 02/12/2026, no lugar da rotina antiga (`gestta\gestta.py` com a pasta sincronizada
+`C:\Gestta`). Os e-mails do Gestta vão também para a conta do `GESTTA_USUARIO`, como na rotina antiga.
+Para testar sem tocar no SharePoint: `gestta.destino: pasta` no `config.yaml`.
 
 O histórico é incremental: lê o arquivo atual do destino, acrescenta o semestre que fechou e guarda a versão
 anterior em `C:\RotinasBI\dados\backup`.

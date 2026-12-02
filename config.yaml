@@ -25,8 +25,8 @@ calendario:
 volumetria:
   dia_util_minimo: 6                  # roda a partir do 6º dia útil (depois do 5º)
 gestta:
-  # pasta: grava só em pastas.saida, para comparar com C:\Gestta enquanto a rotina antiga roda
-  # sharepoint: envia ao SharePoint (depois de desligar a rotina antiga)
-  destino: pasta
+  # sharepoint desde 02/12/2026, quando a rotina antiga (gestta\gestta.py) foi desligada
+  # pasta: grava só em pastas.saida (para testes, sem tocar no SharePoint)
+  destino: sharepoint
   atividades: BI_ATIVIDADES        # dentro de sharepoint.raiz ("Fontes de Dados")
   guias: BI_MONITOR_GUIAS

@@ -18,6 +18,7 @@ import argparse
 import sys
 from datetime import date, datetime
 
+from conectores.onvio_auth import variavel_ambiente
 from nucleo import calendario, email
 from nucleo.config import AMBIENTE, DADOS, SAIDA, Resultado
 from nucleo.registro import coletar, log
@@ -69,7 +70,9 @@ def gestta(args) -> None:
         for r in resultados:
             print(f"   {r.status:9} {r.nome}: {r.detalhe}")
     if not args.sem_email:
-        email.enviar([email.montar(*m) for m in emails])
+        conta = variavel_ambiente("GESTTA_USUARIO")      # a rotina antiga também avisava a conta do Gestta
+        mensagens = [email.montar(*m) for m in emails]
+        email.enviar([(a, t, h, para + [conta] if conta and conta not in para else para) for a, t, h, para in mensagens])
     log.info("Fim | %d erro(s)", erros)
     sys.exit(1 if erros else 0)
 
