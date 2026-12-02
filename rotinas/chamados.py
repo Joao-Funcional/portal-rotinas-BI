@@ -30,7 +30,7 @@ ST_PADRAO = {1: "Sem análise", 2: "Em análise", 3: "Aguardando resposta", 4: "
              7: "Encaminhado para outro usuário", 8: "Em análise interna"}
 ST_CADASTRO = {2: "Enviado para o escritório", 3: "Aguardando o cliente", 4: "Respondido pelo Cliente",
                5: "Cadastro efetuado", 6: "Concluído", 7: "Encaminhado para outro usuário"}
-ST_RUBRICAS = {1: "Sem análise", 2: "Em análise", 3: "Importação realizada", 5: "Aguardando resposta",
+ST_RUBRICAS = {1: "Sem análise", 2: "Em análise", 3: "Importação realizada", 4: "Respondido", 5: "Aguardando resposta",
                6: "Aguardando correção", 8: "Concluído"}
 TIPO_LANCAMENTO = {"MONTHLY": "Mensal", "WAGE_ADVANCE": "Adiantamento"}
 
