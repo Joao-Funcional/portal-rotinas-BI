@@ -4,7 +4,8 @@ Executa as rotinas (pelo Agendador de Tarefas ou manualmente).
     python executar.py satisfacao [--competencia 2026-11]
     python executar.py volumetria [--competencia 2026-11] [--forcar]
     python executar.py chamados [--completa]
-    python executar.py todas
+    python executar.py todas                      (Satisfação, Volumetria e Chamados)
+    python executar.py gestta --modo completa|mes|historico
     python executar.py email          (só envia um e-mail de teste, sem rodar rotina)
 Opções gerais: --sem-email e --agendado.
 
@@ -15,7 +16,7 @@ Código de saída: 0 = tudo certo, 1 = alguma entrega com erro.
 """
 import argparse
 import sys
-from datetime import date
+from datetime import date, datetime
 
 from nucleo import calendario, email
 from nucleo.config import AMBIENTE, DADOS, SAIDA, Resultado
@@ -52,9 +53,31 @@ def rodar(nome: str, args, hoje: date) -> tuple[str, list[Resultado]] | None:
     return titulo, resultados
 
 
+def gestta(args) -> None:
+    """Gestta diário: um e-mail por relatório, como na rotina antiga."""
+    from rotinas import gestta as rotina
+    log.info("Início | ambiente=%s | gestta modo=%s | destino=%s", AMBIENTE, args.modo, rotina.DESTINO)
+    try:
+        emails = rotina.executar(args.modo, datetime.now())
+    except Exception as exc:
+        log.error("gestta: %s", exc)
+        emails = [("Gestta", [Resultado("Gestta", "erro", str(exc))], [])]
+    erros = 0
+    for titulo, resultados, gerais in emails:
+        erros += sum(r.status == "erro" for r in resultados)
+        print(f"\n== {titulo}")
+        for r in resultados:
+            print(f"   {r.status:9} {r.nome}: {r.detalhe}")
+    if not args.sem_email:
+        email.enviar([email.montar(*m) for m in emails])
+    log.info("Fim | %d erro(s)", erros)
+    sys.exit(1 if erros else 0)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Rotinas BI")
-    ap.add_argument("rotina", choices=["satisfacao", "volumetria", "chamados", "todas", "email"])
+    ap.add_argument("rotina", choices=["satisfacao", "volumetria", "chamados", "todas", "gestta", "email"])
+    ap.add_argument("--modo", choices=["completa", "mes", "historico"], default="completa", help="gestta")
     ap.add_argument("--competencia", help="AAAA-MM ou MM/AAAA (padrão: mês anterior)")
     ap.add_argument("--forcar", action="store_true", help="volumetria: gera mesmo antes do 6º dia útil")
     ap.add_argument("--completa", action="store_true", help="chamados: baixa todos os chamados de novo")
@@ -67,6 +90,9 @@ def main() -> None:
         ok = email.enviar([email.montar("Teste de e-mail", [Resultado("Teste", "ok", "SMTP configurado corretamente")], [])])
         print(f"E-mail de teste enviado para {', '.join(email.PARA)}" if ok else "E-mail de teste NÃO enviado; veja o erro acima")
         sys.exit(0 if ok else 1)
+
+    if args.rotina == "gestta":
+        gestta(args)
 
     hoje = date.today()
     nomes = ["satisfacao", "volumetria", "chamados"] if args.rotina == "todas" else [args.rotina]

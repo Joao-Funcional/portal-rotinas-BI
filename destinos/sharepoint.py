@@ -170,6 +170,15 @@ class SharePoint:
         raise FalhaNoSharePoint(f"o arquivo no SharePoint não confere com o gerado "
                                 f"(tamanho {item.get('size')} x {len(conteudo)}, hash {hash_remoto} x {esperado})")
 
+    def baixar(self, relativo: str) -> bytes | None:
+        """Conteúdo atual do arquivo; None se ele não existe."""
+        r = self._pedir("GET", f"{self.drive}/root:/{self._caminho(relativo)}:/content")
+        if r.status_code == 404:
+            return None
+        if not r.ok:
+            raise FalhaNoSharePoint(f"download recusado (HTTP {r.status_code}): {r.text[:300]}")
+        return r.content
+
     def excluir(self, relativo: str) -> None:
         r = self._pedir("DELETE", f"{self.drive}/root:/{self._caminho(relativo)}")
         if r.status_code not in (204, 404):

@@ -1,6 +1,6 @@
 # Portal de Rotinas BI
 
-Executa as rotinas de dados do BI (Satisfação Onvio, Volumetria TP, Chamados Onvio; depois o Gestta diário) e confere cada arquivo gerado.
+Executa as rotinas de dados do BI (Satisfação Onvio, Volumetria TP, Chamados Onvio e Gestta diário) e confere cada arquivo gerado.
 
 **Versão atual: produção.** Cada arquivo é gravado numa cópia local em `C:\RotinasBI\saida` e enviado ao
 SharePoint (site PowerBI › Documentos › `Outsourcing/Fontes de Dados`), substituindo o anterior.
@@ -33,14 +33,16 @@ Nunca vão para o repositório: `dados/` (sessão do Onvio) e `descoberta/` (cap
 ```powershell
 powershell -ExecutionPolicy Bypass -File agendar.ps1 -HoraChamados 06:00
 ```
-Cria, na pasta "Rotinas BI" do Agendador de Tarefas, três tarefas diárias com o usuário atual (pede a senha dele
+Cria, na pasta "Rotinas BI" do Agendador de Tarefas, as tarefas diárias com o usuário atual (pede a senha dele
 para rodar sem ninguém logado):
 
 | Tarefa | Horário | O que faz |
 |---|---|---|
 | Chamados | `-HoraChamados` | sincroniza e envia os 8 arquivos |
-| Satisfação | +1h | gera o mês anterior no dia 1; nos outros dias não faz nada |
-| Volumetria | +1h15 | gera o mês anterior no 6º dia útil; antes e depois não faz nada |
+| Satisfação | +30 min | gera o mês anterior no dia 1; nos outros dias não faz nada |
+| Volumetria | +45 min | gera o mês anterior no 6º dia útil; antes e depois não faz nada |
+| Gestta completa | 07:00 | Tarefas do mês + Tarefas, Horas e Clientes do semestre (+ histórico em 01–02 de jan/jul) |
+| Gestta mes | 09, 10, 11, 14, 15, 16 e 17h | Tarefas do mês (BI_MONITOR_GUIAS) |
 
 Satisfação e Volumetria usam `--agendado`: cada competência entregue fica registrada em
 `C:\RotinasBI\dados\entregas`. Se der erro, a rotina tenta de novo no dia seguinte, até entregar.
@@ -53,6 +55,7 @@ Para gerar de novo uma competência já entregue, rode manualmente (sem `--agend
 .venv\Scripts\python executar.py chamados                   # 1ª vez: carga completa; depois incremental
 .venv\Scripts\python executar.py chamados --completa        # baixa todos os chamados de novo
 .venv\Scripts\python executar.py todas
+.venv\Scripts\python executar.py gestta --modo completa    # ou --modo mes / --modo historico
 .venv\Scripts\python executar.py email                      # só testa o envio de e-mail
 ```
 `--sem-email` não envia e-mails. Registro: `C:\RotinasBI\logs\rotinas.log`. Base dos chamados: `C:\RotinasBI\dados\chamados.db`.
@@ -65,3 +68,14 @@ Se o login do Onvio pedir verificação (MFA, dispositivo novo): `.venv\Scripts\
 | Satisfação | `BI_SATISFACAO_ONVIO\RELATORIO_*\MMAAAA.pdf` (8 pastas). Mês sem avaliações: só informa, sem arquivo. |
 | Volumetria | `BI_SATISFACAO_ONVIO\VOLUMETRIA_TAREFAS\Gestta_Tarefas MM-AAAA.xlsx` |
 | Chamados | `BI_SATISFACAO_ONVIO\CHAMADOS\` 8 arquivos (`solicitações_gerais.xlsx`, `empregados.xlsx`...) |
+| Gestta | `BI_MONITOR_GUIAS\Gestta_Tarefas.xlsx` e `BI_ATIVIDADES\` (`Gestta_Tarefas`, `Gestta_Horas`, `gestta-clientes`, históricos) |
+
+### Gestta: virada da rotina antiga
+`gestta.destino` no `config.yaml` começa como `pasta`: a rotina nova grava só em `C:\RotinasBI\saida`, para
+comparar com `C:\Gestta` enquanto a rotina antiga continua rodando. Para virar:
+1. desativar as tarefas antigas do Gestta no Agendador;
+2. trocar `gestta.destino` para `sharepoint` (e conferir `atividades`/`guias`, caminhos dentro de "Fontes de Dados");
+3. fazer a troca no repositório e dar `git pull` no servidor (editar só no servidor gera conflito no próximo pull).
+
+O histórico é incremental: lê o arquivo atual do destino, acrescenta o semestre que fechou e guarda a versão
+anterior em `C:\RotinasBI\dados\backup`.

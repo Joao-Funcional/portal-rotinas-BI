@@ -27,19 +27,28 @@ def sharepoint():
     return _sharepoint
 
 
-def gravar(conteudo: bytes, relativo: str) -> str:
+def ler(relativo: str, destino: str | None = None) -> bytes | None:
+    """Conteúdo atual do arquivo no destino (None se não existe). Usado por quem acrescenta a um arquivo."""
+    if (destino or DESTINO) == "sharepoint":
+        return sharepoint().baixar(relativo)
+    caminho = SAIDA / relativo
+    return caminho.read_bytes() if caminho.exists() else None
+
+
+def gravar(conteudo: bytes, relativo: str, destino: str | None = None) -> str:
     """relativo: caminho dentro de "Fontes de Dados", ex. BI_SATISFACAO_ONVIO/RELATORIO_GERAL/112026.pdf.
+    destino: "sharepoint" ou "pasta"; sem ele, vale o destino do config.yaml.
     Devolve onde o arquivo foi confirmado (link do SharePoint ou caminho local)."""
-    destino = SAIDA / relativo
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    tmp = destino.with_name(destino.name + ".tmp")
+    caminho = SAIDA / relativo
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    tmp = caminho.with_name(caminho.name + ".tmp")
     tmp.write_bytes(conteudo)
-    os.replace(tmp, destino)                 # o arquivo antigo só é trocado quando o novo está completo
-    gravado = destino.read_bytes()
+    os.replace(tmp, caminho)                 # o arquivo antigo só é trocado quando o novo está completo
+    gravado = caminho.read_bytes()
     if len(gravado) != len(conteudo) or hashlib.sha256(gravado).digest() != hashlib.sha256(conteudo).digest():
-        raise FalhaNoDestino(f"o arquivo gravado em {destino} não confere com o gerado")
-    if DESTINO != "sharepoint":
-        return str(destino)
+        raise FalhaNoDestino(f"o arquivo gravado em {caminho} não confere com o gerado")
+    if (destino or DESTINO) != "sharepoint":
+        return str(caminho)
 
     item = sharepoint().enviar(conteudo, relativo)
     if item.get("_observacao"):
