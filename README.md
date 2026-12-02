@@ -24,18 +24,36 @@ Atualizar depois: `git pull` na mesma pasta.
 | Variável | Uso |
 |---|---|
 | `GESTTA_USUARIO`, `GESTTA_SENHA` | login no Onvio/Gestta |
-| `SMTP_HOST`, `SMTP_PORTA`, `SMTP_USUARIO`, `SMTP_SENHA`, `SMTP_REMETENTE` | e-mails de resultado (`SMTP_REMETENTE` é opcional) |
+| `SMTP_HOST`, `SMTP_PORTA`, `SMTP_USUARIO`, `SMTP_SENHA`, `SMTP_REMETENTE` | e-mails de resultado (`SMTP_REMETENTE`: remetente autorizado na conta SMTP, `suporte@funcional.com`) |
 | `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET` | envio ao SharePoint (app "Portal Rotinas BI") |
 
 Nunca vão para o repositório: `dados/` (sessão do Onvio) e `descoberta/` (capturas com dados de clientes).
 
-## Execução
+## Agendamento
+```powershell
+powershell -ExecutionPolicy Bypass -File agendar.ps1 -HoraChamados 06:00
+```
+Cria, na pasta "Rotinas BI" do Agendador de Tarefas, três tarefas diárias com o usuário atual (pede a senha dele
+para rodar sem ninguém logado):
+
+| Tarefa | Horário | O que faz |
+|---|---|---|
+| Chamados | `-HoraChamados` | sincroniza e envia os 8 arquivos |
+| Satisfação | +1h | gera o mês anterior no dia 1; nos outros dias não faz nada |
+| Volumetria | +1h15 | gera o mês anterior no 6º dia útil; antes e depois não faz nada |
+
+Satisfação e Volumetria usam `--agendado`: cada competência entregue fica registrada em
+`C:\RotinasBI\dados\entregas`. Se der erro, a rotina tenta de novo no dia seguinte, até entregar.
+Para gerar de novo uma competência já entregue, rode manualmente (sem `--agendado`).
+
+## Execução manual
 ```powershell
 .venv\Scripts\python executar.py satisfacao                 # mês anterior; --competencia 2026-11 para outro
 .venv\Scripts\python executar.py volumetria                 # só a partir do 6º dia útil; --forcar para testar antes
 .venv\Scripts\python executar.py chamados                   # 1ª vez: carga completa; depois incremental
 .venv\Scripts\python executar.py chamados --completa        # baixa todos os chamados de novo
 .venv\Scripts\python executar.py todas
+.venv\Scripts\python executar.py email                      # só testa o envio de e-mail
 ```
 `--sem-email` não envia e-mails. Registro: `C:\RotinasBI\logs\rotinas.log`. Base dos chamados: `C:\RotinasBI\dados\chamados.db`.
 

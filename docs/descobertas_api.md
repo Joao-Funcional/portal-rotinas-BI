@@ -125,7 +125,7 @@ Código desconhecido = alerta no portal. Não se assume nenhum nome para ele.
 
 **Satisfação sem dados (`EmptyReport`):** apenas registra "sem avaliações no período" e fecha a pendência, sem gerar arquivo.
 
-## SharePoint (Microsoft Graph), validado só com leitura em 01/12/2026
+## SharePoint (Microsoft Graph), em produção desde 02/12/2026
 - App `Portal Rotinas BI` (client credentials, `Sites.Selected` + escrita concedida só ao site). Variáveis: `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET`.
 - Site: `GET /sites/funcionalx.sharepoint.com:/sites/PowerBI`. Biblioteca: `Documentos`.
 - Raiz das rotinas: `/Outsourcing/Fontes de Dados/BI_SATISFACAO_ONVIO/` com as pastas `CHAMADOS`, `VOLUMETRIA_TAREFAS`, `RELATORIO_GERAL`, `RELATORIO_AFASTAMENTO_EMPREGADO`, `RELATORIO_AVISO_PREVIO_FERIAS`, `RELATORIO_AVISO_PREVIO_RESCISAO`, `RELATORIO_CADASTRO_FUNCIONARIOS_FOLHA`, `RELATORIO_CALCULO_FERIAS`, `RELATORIO_CALCULO_RESCISAO`, `RELATORIO_LANCAMENTOS_RUBRICAS_FOLHA`.
