@@ -102,12 +102,12 @@ def periodo(e: Etapa) -> str:
 
 
 def rodada(agora: datetime) -> tuple[str, str]:
-    """('09:00', '2x8') se a execução é a de um horário agendado; senão (hora atual, 'manual')."""
+    """('09:00', '2x8') se a execução é a de um horário agendado; senão (hora atual, '(manual)')."""
     for n, h in enumerate(HORARIOS, 1):
         inicio = datetime.combine(agora.date(), datetime.strptime(h, "%H:%M").time())
         if inicio <= agora < inicio + timedelta(minutes=TOLERANCIA_MIN):
             return h, f"{n}x{len(HORARIOS)}"
-    return f"{agora:%H:%M}", "manual"
+    return f"{agora:%H:%M}", "(manual)"
 
 
 # ----------------------- Horas (igual ao Excel do site) -----------------------
@@ -301,12 +301,12 @@ def executar(modo: str, agora: datetime) -> list[tuple[str, list[Resultado], lis
         g = Gestta()
         for e in etapas:
             avisos = coletar()
-            titulo = TITULOS[e.nome] + (f" {contador}" if e.nome == "tarefas-mes" and contador != "manual" else "")
+            titulo = TITULOS[e.nome] + (f" {contador}" if e.nome == "tarefas-mes" else "")
             nome = e.arquivo.replace("/", " / ")
             try:
                 detalhe, onde = executar_etapa(g, e)
                 if e.nome == "tarefas-mes":
-                    detalhe += f" · execução das {hora} ({contador})"
+                    detalhe += f" · execução das {hora} {contador}"
                 log.info("%s OK: %s", e.nome, detalhe)
                 emails.append((titulo, [Resultado(nome, "ok", detalhe, onde or None, tuple(avisos))], []))
             except TokenInvalido:
