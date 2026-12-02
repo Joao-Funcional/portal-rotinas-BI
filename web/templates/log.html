@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Log · Rotinas BI{% endblock %}
+{% block conteudo %}
+<h1>Log geral <span class="suave" style="font-size:13px;font-weight:400">últimas 500 linhas de rotinas.log</span></h1>
+<form class="filtros" method="get">
+  <select name="nivel" onchange="this.form.submit()">
+    <option value="">Todos os níveis</option>
+    <option value="ERROR" {{ 'selected' if nivel == 'ERROR' }}>Só erros</option>
+    <option value="WARNING" {{ 'selected' if nivel == 'WARNING' }}>Só avisos</option>
+  </select>
+</form>
+<pre class="log" id="log">{% for l in linhas %}<span class="{{ 'ERROR' if ' ERROR ' in l else ('WARNING' if ' WARNING ' in l else '') }}">{{ l }}</span>
+{% endfor %}</pre>
+<script>var l = document.getElementById('log'); l.scrollTop = l.scrollHeight;</script>
+{% endblock %}

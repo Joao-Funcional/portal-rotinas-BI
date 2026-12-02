@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Entrar · Rotinas BI{% endblock %}
+{% block conteudo %}
+<div class="cartao entrar">
+  <h1>Rotinas BI</h1>
+  {% if sem_senha %}
+    <p class="detalhe">A senha do portal não está configurada. Defina a variável de ambiente
+      <b>PORTAL_SENHA</b> no servidor e reinicie o portal.</p>
+  {% else %}
+  <form method="post">
+    <label for="senha" class="suave">Senha</label>
+    <input id="senha" name="senha" type="password" autofocus required>
+    <button type="submit">Entrar</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

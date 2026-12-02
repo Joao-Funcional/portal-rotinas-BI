@@ -26,8 +26,26 @@ Atualizar depois: `git pull` na mesma pasta.
 | `GESTTA_USUARIO`, `GESTTA_SENHA` | login no Onvio/Gestta |
 | `SMTP_HOST`, `SMTP_PORTA`, `SMTP_USUARIO`, `SMTP_SENHA`, `SMTP_REMETENTE` | e-mails de resultado (`SMTP_REMETENTE`: remetente autorizado na conta SMTP, `suporte@funcional.com`) |
 | `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET` | envio ao SharePoint (app "Portal Rotinas BI") |
+| `PORTAL_SENHA` | senha de acesso ao portal web |
 
 Nunca vão para o repositório: `dados/` (sessão do Onvio) e `descoberta/` (capturas com dados de clientes).
+
+## Portal web
+`http://<servidor>:8080` (porta em `portal.porta` do `config.yaml`), só na rede interna, com a senha `PORTAL_SENHA`.
+- **Painel:** cada rotina com a última execução, o resultado, a próxima execução no Agendador, a situação das
+  competências mensais e o botão "Executar agora" (com competência, forçar, carga completa e sem e-mail).
+- **Histórico:** todas as execuções, com filtro por rotina e status; cada uma mostra as entregas (com link do
+  SharePoint), os avisos e o log só daquela execução.
+- **Log:** as últimas linhas do `rotinas.log`.
+
+O portal não agenda nada: os horários continuam no Agendador de Tarefas. Ele sobe com o servidor pela tarefa
+"Rotinas BI - Portal", criada pelo `agendar.ps1` (que precisa rodar **como administrador** para essa tarefa).
+Liberar a porta no firewall do servidor, uma vez, como administrador:
+```powershell
+New-NetFirewallRule -DisplayName "Rotinas BI - Portal" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Domain,Private
+```
+Cada execução (Agendador, portal ou manual) fica em `C:\RotinasBI\dados\portal.db`, com o log em
+`C:\RotinasBI\logs\execucoes\<nº>.log`. A mesma rotina não roda duas vezes ao mesmo tempo.
 
 ## Agendamento
 ```powershell

@@ -5,3 +5,5 @@ openpyxl>=3.1         # testado 3.1.5
 playwright>=1.50      # testado 1.64.1
 pypdf>=5.0            # testado 7.2.0
 PyYAML>=6.0           # testado 6.0.4
+flask>=3.1
+waitress>=3.0

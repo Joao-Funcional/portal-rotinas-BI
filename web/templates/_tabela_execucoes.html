@@ -1,0 +1,17 @@
+{% set lista = linhas if linhas is defined else recentes %}
+<table>
+  <tr><th>Nº</th><th>Rotina</th><th>Status</th><th>Início</th><th>Duração</th><th>Origem</th><th>Resultado</th></tr>
+  {% for e in lista %}
+  <tr>
+    <td><a href="{{ url_for('execucao', eid=e.id) }}">{{ e.id }}</a></td>
+    <td><a href="{{ url_for('execucao', eid=e.id) }}">{{ e.rotina|nome_rotina }}</a></td>
+    <td><span class="selo {{ situacao(e) }}">{{ situacao(e)|rotulo }}</span></td>
+    <td>{{ e.inicio|data_hora }}</td>
+    <td>{{ duracao(e) }}</td>
+    <td class="suave">{{ e.origem }}</td>
+    <td class="detalhe">{{ e.resumo or '' }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="suave">Nenhuma execução registrada.</td></tr>
+  {% endfor %}
+</table>

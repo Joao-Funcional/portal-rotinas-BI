@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block cabeca %}<meta http-equiv="refresh" content="60">{% endblock %}
+{% block titulo %}Painel · Rotinas BI{% endblock %}
+{% block conteudo %}
+<div class="resumo">
+  <div class="cartao">
+    <div class="suave">Erros nas últimas 24 h</div>
+    <div class="numero" style="color: var(--{{ 'erro' if erros_24h else 'ok' }})">{{ erros_24h }}</div>
+  </div>
+  {% for p in pendencias %}
+  <div class="cartao">
+    <div class="suave">{{ p.nome }} · competência {{ p.competencia }}</div>
+    <div style="margin-top:6px"><span class="selo {{ p.status }}">{{ 'Entregue' if p.status == 'ok' else ('Aguardando' if p.status == 'nada' else 'Pendente') }}</span>
+      <span class="detalhe">{{ p.texto }}</span></div>
+  </div>
+  {% endfor %}
+</div>
+{% if not agenda_ok %}
+<div class="mensagem atencao" style="margin-top:10px">Não consegui ler o Agendador de Tarefas (pasta "Rotinas BI"): as próximas execuções não aparecem.</div>
+{% endif %}
+
+<h2>Rotinas</h2>
+<div class="grade">
+{% for c in cartoes %}
+  <div class="cartao">
+    <h3>{{ c.nome }}
+      {% if c.ultima %}<span class="selo {{ situacao(c.ultima) }}">{{ situacao(c.ultima)|rotulo }}</span>
+      {% else %}<span class="selo">Sem execuções</span>{% endif %}
+    </h3>
+    <div class="desc">{{ c.descricao }}</div>
+    {% if c.ultima %}
+    <div class="linha"><span>Última execução</span>
+      <span><a href="{{ url_for('execucao', eid=c.ultima.id) }}">{{ c.ultima.inicio|data_hora }}</a> · {{ duracao(c.ultima) }}</span></div>
+    <div class="linha"><span>Resultado</span><span class="detalhe">{{ c.ultima.resumo or '' }}</span></div>
+    {% endif %}
+    {% if c.verificada and c.verificada.status == 'nada' %}
+    <div class="linha"><span>Última verificação</span><span>{{ c.verificada.inicio|data_hora }} · nada a fazer</span></div>
+    {% endif %}
+    <div class="linha"><span>Agendador</span>
+      <span>{% if not c.tarefa %}só manual
+        {% elif c.tarefa_info %}{{ 'próxima ' ~ c.tarefa_info.Proxima if c.tarefa_info.Proxima else '' }}
+          {% if c.tarefa_info.Estado == 'Disabled' %}<span class="selo erro">desabilitada</span>{% endif %}
+        {% else %}<span class="suave">tarefa não encontrada</span>{% endif %}</span></div>
+
+    <details class="acao">
+      <summary>Executar agora</summary>
+      <form class="opcoes" method="post" action="{{ url_for('executar') }}"
+            onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Iniciando...'">
+        <input type="hidden" name="rotina" value="{{ c.id }}">
+        {% if 'competencia' in c.opcoes %}
+        <label>Competência <input type="text" name="competencia" placeholder="mês anterior" pattern="\d{4}-\d{2}|\d{2}/\d{4}"> <span class="suave">AAAA-MM ou MM/AAAA</span></label>
+        {% endif %}
+        {% if 'forcar' in c.opcoes %}<label><input type="checkbox" name="forcar"> Gerar antes do 6º dia útil (não marca como entregue)</label>{% endif %}
+        {% if 'completa' in c.opcoes %}<label><input type="checkbox" name="completa"> Carga completa (baixa todos os chamados de novo)</label>{% endif %}
+        <label><input type="checkbox" name="sem_email"> Sem e-mail</label>
+        <button type="submit">Executar {{ c.nome }}</button>
+      </form>
+    </details>
+  </div>
+{% endfor %}
+</div>
+
+<h2>Execuções recentes</h2>
+{% include "_tabela_execucoes.html" with context %}
+<p><a href="{{ url_for('execucoes') }}">Ver histórico completo</a></p>
+{% endblock %}

@@ -1,5 +1,5 @@
 r"""
-Executa as rotinas (pelo Agendador de Tarefas ou manualmente).
+Executa as rotinas (pelo Agendador de Tarefas, pelo portal ou manualmente).
 
     python executar.py satisfacao [--competencia 2026-11]
     python executar.py volumetria [--competencia 2026-11] [--forcar]
@@ -7,11 +7,12 @@ Executa as rotinas (pelo Agendador de Tarefas ou manualmente).
     python executar.py todas                      (Satisfação, Volumetria e Chamados)
     python executar.py gestta --modo completa|mes|historico
     python executar.py email          (só envia um e-mail de teste, sem rodar rotina)
-Opções gerais: --sem-email e --agendado.
+Opções gerais: --sem-email, --agendado e --origem (agendador | portal | manual).
 
 Sem --competencia, vale o mês anterior. Cada competência entregue de Satisfação e Volumetria fica registrada
 em pastas.dados/entregas; com --agendado (uso do Agendador, que roda todo dia), a rotina não faz nada nem envia
 e-mail quando a competência já foi entregue ou ainda não foi liberada. Se der erro, tenta de novo no dia seguinte.
+Cada execução fica no histórico do portal (nucleo/historico.py); a mesma rotina não roda duas vezes ao mesmo tempo.
 Código de saída: 0 = tudo certo, 1 = alguma entrega com erro.
 """
 import argparse
@@ -19,11 +20,12 @@ import sys
 from datetime import date, datetime
 
 from conectores.onvio_auth import variavel_ambiente
-from nucleo import calendario, email
+from nucleo import calendario, email, historico
 from nucleo.config import AMBIENTE, DADOS, SAIDA, Resultado
-from nucleo.registro import coletar, log
+from nucleo.registro import coletar, log, log_da_execucao
 
 ENTREGAS = DADOS / "entregas"
+Bloco = tuple[str, list[Resultado], list[str]]      # título, resultados, avisos gerais (um e-mail)
 
 
 def marca(nome: str, ano: int, mes: int):
@@ -54,27 +56,35 @@ def rodar(nome: str, args, hoje: date) -> tuple[str, list[Resultado]] | None:
     return titulo, resultados
 
 
-def gestta(args) -> None:
+def mensais(args) -> list[Bloco]:
+    """Satisfação, Volumetria e Chamados: um e-mail por rotina."""
+    hoje = date.today()
+    nomes = ["satisfacao", "volumetria", "chamados"] if args.rotina == "todas" else [args.rotina]
+    blocos = []
+    for nome in nomes:
+        gerais = coletar()
+        try:
+            execucao = rodar(nome, args, hoje)
+            if execucao is None:
+                continue
+            titulo, resultados = execucao
+        except Exception as exc:                     # falha antes das entregas (ex.: login no Onvio)
+            log.error("%s: %s", nome, exc)
+            titulo, resultados = nome, [Resultado(nome, "erro", str(exc))]
+            gerais = []
+        blocos.append((titulo, resultados, [g for g in gerais if not any(g in r.avisos for r in resultados)]))
+    return blocos
+
+
+def gestta(args) -> list[Bloco]:
     """Gestta diário: um e-mail por relatório, como na rotina antiga."""
     from rotinas import gestta as rotina
-    log.info("Início | ambiente=%s | gestta modo=%s | destino=%s", AMBIENTE, args.modo, rotina.DESTINO)
+    log.info("Gestta | modo=%s | destino=%s", args.modo, rotina.DESTINO)
     try:
-        emails = rotina.executar(args.modo, datetime.now())
+        return rotina.executar(args.modo, datetime.now())
     except Exception as exc:
         log.error("gestta: %s", exc)
-        emails = [("Gestta", [Resultado("Gestta", "erro", str(exc))], [])]
-    erros = 0
-    for titulo, resultados, gerais in emails:
-        erros += sum(r.status == "erro" for r in resultados)
-        print(f"\n== {titulo}")
-        for r in resultados:
-            print(f"   {r.status:9} {r.nome}: {r.detalhe}")
-    if not args.sem_email:
-        conta = variavel_ambiente("GESTTA_USUARIO")      # a rotina antiga também avisava a conta do Gestta
-        mensagens = [email.montar(*m) for m in emails]
-        email.enviar([(a, t, h, para + [conta] if conta and conta not in para else para) for a, t, h, para in mensagens])
-    log.info("Fim | %d erro(s)", erros)
-    sys.exit(1 if erros else 0)
+        return [("Gestta", [Resultado("Gestta", "erro", str(exc))], [])]
 
 
 def main() -> None:
@@ -87,6 +97,7 @@ def main() -> None:
     ap.add_argument("--agendado", action="store_true",
                     help="não faz nada (nem e-mail) se a competência já foi entregue ou ainda não foi liberada")
     ap.add_argument("--sem-email", action="store_true")
+    ap.add_argument("--origem", choices=["agendador", "portal", "manual"], default="manual")
     args = ap.parse_args()
 
     if args.rotina == "email":
@@ -94,34 +105,34 @@ def main() -> None:
         print(f"E-mail de teste enviado para {', '.join(email.PARA)}" if ok else "E-mail de teste NÃO enviado; veja o erro acima")
         sys.exit(0 if ok else 1)
 
-    if args.rotina == "gestta":
-        gestta(args)
+    rotina = f"gestta-{args.modo}" if args.rotina == "gestta" else args.rotina
+    try:
+        execucao = historico.iniciar(rotina, " ".join(sys.argv[1:]), args.origem)
+    except historico.JaEmExecucao as exc:
+        log.warning("Não executado: %s", exc)
+        sys.exit(0)
+    log_da_execucao(execucao)
+    log.info("Início | execução %d | %s | origem=%s | ambiente=%s | saída=%s",
+             execucao, " ".join(sys.argv[1:]), args.origem, AMBIENTE, SAIDA)
 
-    hoje = date.today()
-    nomes = ["satisfacao", "volumetria", "chamados"] if args.rotina == "todas" else [args.rotina]
-    log.info("Início | ambiente=%s | rotinas=%s | saída=%s", AMBIENTE, ",".join(nomes), SAIDA)
+    try:
+        blocos = gestta(args) if args.rotina == "gestta" else mensais(args)
+    except Exception as exc:                         # proteção: a execução nunca fica "executando" para sempre
+        log.exception("Falha inesperada")
+        blocos = [(rotina, [Resultado(rotina, "erro", f"falha inesperada: {exc}")], [])]
+    status = historico.finalizar(execucao, blocos)
 
-    mensagens, erros = [], 0
-    for nome in nomes:
-        gerais = coletar()
-        try:
-            execucao = rodar(nome, args, hoje)
-            if execucao is None:
-                continue
-            titulo, resultados = execucao
-        except Exception as exc:                     # falha antes das entregas (ex.: login no Onvio)
-            log.error("%s: %s", nome, exc)
-            titulo, resultados = nome, [Resultado(nome, "erro", str(exc))]
-            gerais = []
+    erros = 0
+    for titulo, resultados, _ in blocos:
         erros += sum(r.status == "erro" for r in resultados)
         print(f"\n== {titulo}")
         for r in resultados:
             print(f"   {r.status:9} {r.nome}: {r.detalhe}")
-        mensagens.append(email.montar(titulo, resultados, [g for g in gerais if not any(g in r.avisos for r in resultados)]))
-
-    if mensagens and not args.sem_email:
-        email.enviar(mensagens)
-    log.info("Fim | %d erro(s)", erros)
+    if blocos and not args.sem_email:
+        mensagens = [email.montar(*b) for b in blocos]
+        conta = variavel_ambiente("GESTTA_USUARIO") if args.rotina == "gestta" else ""   # como na rotina antiga
+        email.enviar([(a, t, h, para + [conta] if conta and conta not in para else para) for a, t, h, para in mensagens])
+    log.info("Fim | execução %d | %s | %d erro(s)", execucao, status, erros)
     sys.exit(1 if erros else 0)
 
 

@@ -40,6 +40,16 @@ if _falha:
 logging.getLogger().addHandler(coletor)
 
 
+def log_da_execucao(execucao: int):
+    """Grava também o log desta execução num arquivo só dela (o portal mostra na página da execução)."""
+    pasta = LOGS / "execucoes"
+    pasta.mkdir(exist_ok=True)
+    h = logging.FileHandler(pasta / f"{execucao}.log", encoding="utf-8")
+    h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logging.getLogger().addHandler(h)
+    return pasta / f"{execucao}.log"
+
+
 def coletar() -> list[str]:
     """Começa uma lista nova de avisos (uma por entrega) e a devolve."""
     coletor.avisos = []

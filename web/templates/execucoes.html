@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Histórico · Rotinas BI{% endblock %}
+{% block conteudo %}
+<h1>Histórico de execuções</h1>
+<form class="filtros" method="get">
+  <select name="rotina" onchange="this.form.submit()">
+    <option value="">Todas as rotinas</option>
+    {% for rid, r in ROTINAS.items() %}<option value="{{ rid }}" {{ 'selected' if rid == rotina }}>{{ r.nome }}</option>{% endfor %}
+  </select>
+  <select name="status" onchange="this.form.submit()">
+    <option value="">Todos os status</option>
+    {% for s in ['ok', 'atencao', 'erro', 'executando', 'nada'] %}<option value="{{ s }}" {{ 'selected' if s == status }}>{{ s|rotulo }}</option>{% endfor %}
+  </select>
+  <label><input type="checkbox" name="todas" value="1" {{ 'checked' if todas }} onchange="this.form.submit()">
+    Incluir verificações sem ação</label>
+</form>
+{% include "_tabela_execucoes.html" with context %}
+<div class="paginas">
+  {% if pagina > 1 %}<a href="{{ url_for('execucoes', rotina=rotina, status=status, todas='1' if todas else '', pagina=pagina - 1) }}">« Mais recentes</a>{% endif %}
+  {% if mais %}<a href="{{ url_for('execucoes', rotina=rotina, status=status, todas='1' if todas else '', pagina=pagina + 1) }}">Mais antigas »</a>{% endif %}
+</div>
+{% endblock %}

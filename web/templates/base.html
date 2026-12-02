@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% block cabeca %}{% endblock %}
+  <title>{% block titulo %}Rotinas BI{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body>
+{% if session.get('ok') %}
+<header><div class="faixa">
+  <a class="marca" href="{{ url_for('painel') }}">Rotinas BI</a>
+  <nav>
+    <a href="{{ url_for('painel') }}" class="{{ 'ativo' if request.endpoint == 'painel' }}">Painel</a>
+    <a href="{{ url_for('execucoes') }}" class="{{ 'ativo' if request.endpoint in ('execucoes', 'execucao') }}">Histórico</a>
+    <a href="{{ url_for('log_geral') }}" class="{{ 'ativo' if request.endpoint == 'log_geral' }}">Log</a>
+  </nav>
+  <a href="{{ url_for('sair') }}" class="suave">Sair</a>
+</div></header>
+{% endif %}
+<main>
+  {% with mensagens = get_flashed_messages(with_categories=true) %}
+    {% if mensagens %}<div class="mensagens">
+      {% for tipo, texto in mensagens %}<div class="mensagem {{ tipo }}">{{ texto }}</div>{% endfor %}
+    </div>{% endif %}
+  {% endwith %}
+  {% block conteudo %}{% endblock %}
+</main>
+</body>
+</html>
