@@ -22,5 +22,5 @@ class Resultado(NamedTuple):
     nome: str
     status: str                 # ok | sem_dados | pulado | erro
     detalhe: str
-    caminho: Path | None = None
+    caminho: str | None = None              # link do SharePoint ou caminho local
     avisos: tuple[str, ...] = ()

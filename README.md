@@ -2,8 +2,12 @@
 
 Executa as rotinas de dados do BI (Satisfação Onvio, Volumetria TP, Chamados Onvio; depois o Gestta diário) e confere cada arquivo gerado.
 
-**Versão atual: validação.** Os arquivos vão para `C:\RotinasBI\saida`, com a mesma estrutura de
-`Documentos/Outsourcing/Fontes de Dados` do SharePoint. Nada é enviado ao SharePoint.
+**Versão atual: produção.** Cada arquivo é gravado numa cópia local em `C:\RotinasBI\saida` e enviado ao
+SharePoint (site PowerBI › Documentos › `Outsourcing/Fontes de Dados`), substituindo o anterior.
+A entrega só conta como feita depois de conferida no próprio SharePoint: tamanho e quickXorHash iguais
+ao gerado. Nas planilhas, o SharePoint acrescenta as propriedades da biblioteca; nesse caso a conferência
+compara as partes com os dados (planilhas, textos e estilos), que precisam ser idênticas.
+Para voltar a gravar só localmente: `destino: pasta` no `config.yaml`.
 Endpoints descobertos: [docs/descobertas_api.md](docs/descobertas_api.md).
 
 ## Instalação no servidor
@@ -21,7 +25,7 @@ Atualizar depois: `git pull` na mesma pasta.
 |---|---|
 | `GESTTA_USUARIO`, `GESTTA_SENHA` | login no Onvio/Gestta |
 | `SMTP_HOST`, `SMTP_PORTA`, `SMTP_USUARIO`, `SMTP_SENHA`, `SMTP_REMETENTE` | e-mails de resultado (`SMTP_REMETENTE` é opcional) |
-| `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET` | só na versão de produção (envio ao SharePoint) |
+| `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET` | envio ao SharePoint (app "Portal Rotinas BI") |
 
 Nunca vão para o repositório: `dados/` (sessão do Onvio) e `descoberta/` (capturas com dados de clientes).
 

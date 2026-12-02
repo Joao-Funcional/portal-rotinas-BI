@@ -1,9 +1,15 @@
-# Ambiente de VALIDAÇÃO: os arquivos vão para pastas locais que espelham o SharePoint
-# (Documentos/Outsourcing/Fontes de Dados). Nada é enviado ao SharePoint nesta versão.
-ambiente: validacao
+# PRODUÇÃO: cada arquivo é gravado na cópia local (pastas.saida) e enviado ao SharePoint,
+# onde tamanho e hash são conferidos. Para voltar a gravar só localmente: destino: pasta
+ambiente: producao
+destino: sharepoint
+
+sharepoint:
+  site: funcionalx.sharepoint.com:/sites/PowerBI
+  biblioteca: Documentos
+  raiz: Outsourcing/Fontes de Dados
 
 pastas:
-  saida: C:\RotinasBI\saida     # mesma estrutura de "Fontes de Dados" (BI_SATISFACAO_ONVIO\...)
+  saida: C:\RotinasBI\saida     # cópia local, mesma estrutura de "Fontes de Dados" (BI_SATISFACAO_ONVIO\...)
   logs: C:\RotinasBI\logs
   dados: C:\RotinasBI\dados     # base dos Chamados (chamados.db)
 
