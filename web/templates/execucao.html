@@ -3,35 +3,43 @@
 {% block cabeca %}{% if st == 'executando' %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block titulo %}Execução {{ e.id }} · Rotinas BI{% endblock %}
 {% block conteudo %}
-<h1>{{ e.rotina|nome_rotina }} · execução {{ e.id }} <span class="selo {{ st }}">{{ st|rotulo }}</span></h1>
-<div class="cartao" style="max-width:640px">
-  <div class="linha"><span>Início</span><span>{{ e.inicio|data_hora }}</span></div>
-  <div class="linha"><span>Fim</span><span>{{ e.fim|data_hora if e.fim else ('em andamento (atualiza a cada 5 s)' if st == 'executando' else 'não finalizou') }}</span></div>
-  <div class="linha"><span>Duração</span><span>{{ duracao(e) }}</span></div>
-  <div class="linha"><span>Origem</span><span>{{ e.origem }}</span></div>
-  <div class="linha"><span>Comando</span><span class="detalhe">executar.py {{ e.argumentos }}</span></div>
-  {% if st == 'interrompida' %}<div class="aviso-linha">O processo terminou sem registrar o fim (servidor reiniciado ou execução encerrada à força). Veja o log abaixo.</div>{% endif %}
+<div class="page-head">
+  <h1>{{ e.rotina|nome_rotina }} <span class="badge {{ st }}"><i></i>{{ st|rotulo }}</span></h1>
+  <div class="muted" style="font-size:13px">Execução nº {{ e.id }}{{ ' · atualiza a cada 5 s' if st == 'executando' }}</div>
 </div>
 
+<dl class="card kv">
+  <div><dt>Início</dt><dd class="mono">{{ e.inicio|data_hora }}</dd></div>
+  <div><dt>Fim</dt><dd>{% if e.fim %}<span class="mono">{{ e.fim|data_hora }}</span>{% else %}{{ 'em andamento' if st == 'executando' else 'não finalizou' }}{% endif %}</dd></div>
+  <div><dt>Duração</dt><dd>{{ duracao(e) or '—' }}</dd></div>
+  <div><dt>Origem</dt><dd>{{ e.origem }}</dd></div>
+  <div><dt>Resultado</dt><dd>{{ e.resumo or ('Nada a fazer (competência já entregue ou ainda não liberada)' if st == 'nada' else '—') }}</dd></div>
+  <div><dt>Comando</dt><dd class="mono">executar.py {{ e.argumentos }}</dd></div>
+  {% if st == 'interrompida' %}<div><dt></dt><dd class="aviso-linha">O processo terminou sem registrar o fim (servidor reiniciado ou execução encerrada à força). Veja o log abaixo.</dd></div>{% endif %}
+</dl>
+
 {% for titulo, itens in grupos.items() %}
-<h2>{{ titulo }}</h2>
-<table>
-  {% for x in itens %}
-  <tr>
-    <td style="width:110px"><span class="selo {{ x.status }}">{{ x.status|rotulo }}</span></td>
-    <td><b>{{ x.nome }}</b><div class="detalhe">{{ x.detalhe }}</div>
-      {% for a in x.avisos %}<div class="aviso-linha">⚠ {{ a }}</div>{% endfor %}</td>
-    <td style="width:170px">{% if x.caminho %}{% if x.caminho.startswith('http') %}<a href="{{ x.caminho }}" target="_blank" rel="noopener">Abrir no SharePoint</a>{% else %}<span class="detalhe">{{ x.caminho }}</span>{% endif %}{% endif %}</td>
-  </tr>
-  {% endfor %}
-</table>
-{% else %}
-  {% if st == 'nada' %}<p class="suave">Nada a fazer nesta execução (competência já entregue ou ainda não liberada).</p>{% endif %}
+<section>
+  <h2 style="margin-bottom:12px">{{ titulo }}</h2>
+  <div class="card table"><div class="table-in narrow">
+    <div class="thead cols-delivery"><div>Status</div><div>Entrega</div><div></div></div>
+    {% for x in itens %}
+    <div class="trow cols-delivery">
+      <div><span class="badge {{ x.status }}"><i></i>{{ x.status|rotulo }}</span></div>
+      <div><div class="name">{{ x.nome }}</div><div class="desc-sm">{{ x.detalhe }}</div>
+        {% for a in x.avisos %}<div class="aviso-linha">⚠ {{ a }}</div>{% endfor %}</div>
+      <div class="right">{% if x.caminho %}{% if x.caminho.startswith('http') %}<a class="btn" href="{{ x.caminho }}" target="_blank" rel="noopener">Abrir no SharePoint</a>{% else %}<span class="desc-sm">{{ x.caminho }}</span>{% endif %}{% endif %}</div>
+    </div>
+    {% endfor %}
+  </div></div>
+</section>
 {% endfor %}
 
-<h2>Log desta execução</h2>
-{% if log %}
-<pre class="log">{% for l in log %}<span class="{{ 'ERROR' if ' ERROR ' in l else ('WARNING' if ' WARNING ' in l else '') }}">{{ l }}</span>
+<section>
+  <h2 style="margin-bottom:12px">Log desta execução</h2>
+  {% if log %}
+  <pre class="log">{% for l in log %}<span class="{{ 'ERROR' if ' ERROR ' in l else ('WARNING' if ' WARNING ' in l else '') }}">{{ l }}</span>
 {% endfor %}</pre>
-{% else %}<p class="suave">Sem log para esta execução.</p>{% endif %}
+  {% else %}<div class="card empty">Sem log para esta execução.</div>{% endif %}
+</section>
 {% endblock %}

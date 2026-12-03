@@ -1,66 +1,178 @@
 {% extends "base.html" %}
-{% block cabeca %}<meta http-equiv="refresh" content="60">{% endblock %}
 {% block titulo %}Painel · Rotinas BI{% endblock %}
+{% macro plural(n, um, varios) %}{{ n }} {{ um if n == 1 else varios }}{% endmacro %}
+{% macro hora(e) %}{{ e.inicio|data_hora('%H:%M') if e.inicio[:10] == agora.strftime('%Y-%m-%d') else e.inicio|data_hora }}{% endmacro %}
 {% block conteudo %}
-<div class="resumo">
-  <div class="cartao">
-    <div class="suave">Erros nas últimas 24 h</div>
-    <div class="numero" style="color: var(--{{ 'erro' if erros_24h else 'ok' }})">{{ erros_24h }}</div>
+
+{# ------------------------- bloco de status ------------------------- #}
+{% set classe = 'is-err' if problemas else ('is-warn' if avisos else '') %}
+<section class="hero {{ classe }}" aria-live="polite">
+  <div class="hero-main">
+    <div class="hero-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="{{ 'M12 6v7M12 17.5v.5' if classe else 'M5 12.5l4.5 4.5L19 7.5' }}"/></svg></div>
+    <div>
+      {% if problemas %}
+        <h1>{{ plural(problemas|length, 'rotina precisa', 'rotinas precisam') }} de atenção</h1>
+        <p>{% for x in problemas %}<a href="{{ url_for('execucao', eid=x.ultima.id) }}">{{ x.nome }}</a>
+          {{ 'foi interrompida' if x.status == 'interrompida' else 'falhou' }} em {{ hora(x.ultima) }}{{ ' (' ~ x.ultima.resumo ~ ')' if x.ultima.resumo }}.
+          {% endfor %}Execute novamente ou abra a execução para ver o log.</p>
+      {% elif avisos %}
+        <h1>{{ plural(avisos|length, 'rotina com aviso', 'rotinas com aviso') }}</h1>
+        <p>{% for x in avisos %}{% if x.status == 'pendente' %}{{ x.nome }}: competência {{ competencia }} ainda não entregue; o Agendador tenta de novo amanhã.
+          {% else %}<a href="{{ url_for('execucao', eid=x.ultima.id) }}">{{ x.nome }}</a> terminou com avisos em {{ hora(x.ultima) }}{{ ' (' ~ x.ultima.resumo ~ ')' if x.ultima.resumo }}.
+          {% endif %}{% endfor %}</p>
+      {% else %}
+        <h1>Todas as rotinas estão em dia</h1>
+        <p>{{ ROTINAS|length }} rotinas monitoradas · {{ plural(erros_24h, 'erro', 'erros') }} nas últimas 24 h ·
+          {{ plural(feitas|length, 'execução', 'execuções') }} hoje{% if feitas %}, {{ ('%d em andamento' % rodando) if rodando else ('concluída' if feitas|length == 1 else 'todas concluídas') }}{% endif %}.</p>
+      {% endif %}
+    </div>
   </div>
-  {% for p in pendencias %}
-  <div class="cartao">
-    <div class="suave">{{ p.nome }} · competência {{ p.competencia }}</div>
-    <div style="margin-top:6px"><span class="selo {{ p.status }}">{{ 'Entregue' if p.status == 'ok' else ('Aguardando' if p.status == 'nada' else 'Pendente') }}</span>
-      <span class="detalhe">{{ p.texto }}</span></div>
+  <div class="hero-next">
+    <div class="lbl">Próxima execução</div>
+    {% if proxima %}
+      <div class="who">{{ proxima[1] }}</div>
+      <div class="mono">{{ ('hoje às ' ~ proxima[0].strftime('%H:%M')) if proxima[0].date() == agora.date() else proxima[0].strftime('%d/%m às %H:%M') }}</div>
+    {% else %}<div class="who">—</div><div class="mono">Agendador não lido</div>{% endif %}
   </div>
-  {% endfor %}
-</div>
+</section>
+
+{# ------------------------- indicadores ------------------------- #}
+<section class="kpis">
+  <div class="card kpi"><div class="lbl">Erros nas últimas 24 h</div>
+    <div class="val {{ 'is-err' if erros_24h else 'is-ok' }}">{{ erros_24h }}</div>
+    <div class="sub">{{ 'Abra o Histórico para ver o detalhe' if erros_24h else 'Nenhuma falha registrada' }}</div></div>
+  <div class="card kpi"><div class="lbl">Execuções hoje</div>
+    <div class="val">{{ ok_hoje|length }}/{{ feitas|length }}</div>
+    <div class="sub">concluídas com sucesso (sem contar verificações)</div></div>
+  <div class="card kpi"><div class="lbl">Dados atualizados às</div>
+    <div class="val">{{ atualizado.fim|data_hora('%H:%M') if atualizado else '—' }}</div>
+    <div class="sub">{{ atualizado.rotina|nome_rotina if atualizado else 'nenhuma execução concluída hoje' }}</div></div>
+  <div class="card kpi"><div class="lbl">Entregas mensais</div>
+    <div class="val {{ 'is-ok' if entregues == 2 }}">{{ entregues }} de 2</div>
+    <div class="sub">competência {{ competencia }}</div></div>
+</section>
+
 {% if not agenda_ok %}
-<div class="mensagem atencao" style="margin-top:10px">Não consegui ler o Agendador de Tarefas (pasta "Rotinas BI"): as próximas execuções não aparecem.</div>
+<div class="mensagem atencao">Não consegui ler o Agendador de Tarefas (pasta "Rotinas BI"): próximas execuções e horários vêm do agendar.ps1.</div>
 {% endif %}
 
-<h2>Rotinas</h2>
-<div class="grade">
-{% for c in cartoes %}
-  <div class="cartao">
-    <h3>{{ c.nome }}
-      {% if c.ultima %}<span class="selo {{ situacao(c.ultima) }}">{{ situacao(c.ultima)|rotulo }}</span>
-      {% else %}<span class="selo">Sem execuções</span>{% endif %}
-    </h3>
-    <div class="desc">{{ c.descricao }}</div>
-    {% if c.ultima %}
-    <div class="linha"><span>Última execução</span>
-      <span><a href="{{ url_for('execucao', eid=c.ultima.id) }}">{{ c.ultima.inicio|data_hora }}</a> · {{ duracao(c.ultima) }}</span></div>
-    <div class="linha"><span>Resultado</span><span class="detalhe">{{ c.ultima.resumo or '' }}</span></div>
-    {% endif %}
-    {% if c.verificada and c.verificada.status == 'nada' %}
-    <div class="linha"><span>Última verificação</span><span>{{ c.verificada.inicio|data_hora }} · nada a fazer</span></div>
-    {% endif %}
-    <div class="linha"><span>Agendador</span>
-      <span>{% if not c.tarefa %}só manual
-        {% elif c.tarefa_info %}{{ 'próxima ' ~ c.tarefa_info.Proxima if c.tarefa_info.Proxima else '' }}
-          {% if c.tarefa_info.Estado == 'Disabled' %}<span class="selo erro">desabilitada</span>{% endif %}
-        {% else %}<span class="suave">tarefa não encontrada</span>{% endif %}</span></div>
-
-    <details class="acao">
-      <summary>Executar agora</summary>
-      <form class="opcoes" method="post" action="{{ url_for('executar') }}"
-            onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Iniciando...'">
-        <input type="hidden" name="rotina" value="{{ c.id }}">
-        {% if 'competencia' in c.opcoes %}
-        <label>Competência <input type="text" name="competencia" placeholder="mês anterior" pattern="\d{4}-\d{2}|\d{2}/\d{4}"> <span class="suave">AAAA-MM ou MM/AAAA</span></label>
-        {% endif %}
-        {% if 'forcar' in c.opcoes %}<label><input type="checkbox" name="forcar"> Gerar antes do 6º dia útil (não marca como entregue)</label>{% endif %}
-        {% if 'completa' in c.opcoes %}<label><input type="checkbox" name="completa"> Carga completa (baixa todos os chamados de novo)</label>{% endif %}
-        <label><input type="checkbox" name="sem_email"> Sem e-mail</label>
-        <button type="submit">Executar {{ c.nome }}</button>
-      </form>
-    </details>
+{# ------------------------- agenda de hoje ------------------------- #}
+{% set agora_pct = agora_min / 14.4 %}
+<section class="card agenda">
+  <div class="section-head">
+    <h2>Agenda de hoje · {{ agora.strftime('%d/%m/%Y') }}</h2>
+    <div class="legend">
+      <span><i class="mark feita"></i>Executada</span>
+      <span><i class="mark verificou"></i>Verificou, nada a fazer</span>
+      <span><i class="mark atencao"></i>Com avisos</span>
+      <span><i class="mark erro"></i>Falhou</span>
+      <span><i class="mark proxima"></i>Agendada</span>
+      <span><i class="mark perdida"></i>Não executou</span>
+    </div>
   </div>
-{% endfor %}
-</div>
+  <div class="scroll-x"><div class="tl">
+    <div class="tl-axis">
+      {% for h in [0, 4, 8, 12, 16, 20, 24] %}
+      <span class="tick" style="left:{{ h / 24 * 100 }}%;transform:{{ 'none' if h == 0 else ('translateX(-100%)' if h == 24 else 'translateX(-50%)') }}">{{ '%02d' % h }}h</span>
+      {% endfor %}
+      <span class="tl-now-pill" style="left:{{ agora_pct }}%">agora {{ agora.strftime('%H:%M') }}</span>
+    </div>
+    <div class="tl-grid">
+      {% for h in [0, 4, 8, 12, 16, 20, 24] %}<span class="vline" style="left:{{ h / 24 * 100 }}%"></span>{% endfor %}
+      <span class="now" style="left:{{ agora_pct }}%"></span>
+    </div>
+    {% for l in linhas %}
+    <div class="tl-row">
+      <div class="tl-label"><b>{{ l.nome }}</b><small>{{ l.sub }}</small></div>
+      <div class="tl-track">
+        {% for m in l.marcas %}
+          {% if m.link %}<a class="mark {{ m.tipo }}" href="{{ m.link }}" style="left:{{ m.minuto / 14.4 }}%" title="{{ m.titulo }}" aria-label="{{ m.titulo }}"></a>
+          {% else %}<span class="mark {{ m.tipo }}" style="left:{{ m.minuto / 14.4 }}%" title="{{ m.titulo }}"></span>{% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div></div>
+</section>
 
-<h2>Execuções recentes</h2>
-{% include "_tabela_execucoes.html" with context %}
-<p><a href="{{ url_for('execucoes') }}">Ver histórico completo</a></p>
+{# ------------------------- entregas ------------------------- #}
+<section>
+  <h2 style="margin-bottom:12px">Entregas mensais e semestrais</h2>
+  <div class="deliveries">
+    {% for d in cartoes %}
+    <div class="card delivery">
+      <div class="delivery-top"><b>{{ d.nome }}</b><span class="badge plain {{ d.status }}">{{ d.status|rotulo }}</span></div>
+      <div class="headline">{{ d.titulo }}</div>
+      <div class="segs">{% for p in d.partes %}<span class="seg {{ 'done' if p }}"></span>{% endfor %}</div>
+      <div class="caption">{{ d.legenda }}</div>
+      <div class="desc">{{ d.descricao }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{# ------------------------- rotinas ------------------------- #}
+<section>
+  <h2 style="margin-bottom:12px">Rotinas</h2>
+  <div class="card table"><div class="table-in">
+    <div class="thead cols-routines"><div>Rotina</div><div>Frequência</div><div>Status</div><div>Última execução</div><div>Próxima</div><div></div></div>
+    {% set grupo = namespace(atual=None) %}
+    {% for x in rotinas %}
+      {% if x.grupo != grupo.atual %}<div class="group">{{ x.grupo }}</div>{% set grupo.atual = x.grupo %}{% endif %}
+      <div class="trow cols-routines">
+        <div><div class="name">{{ x.nome }}</div><div class="desc-sm">{{ x.descricao }}</div></div>
+        <div class="ink-2">{{ x.frequencia }}</div>
+        <div><span class="badge {{ x.status }}"><i></i>{{ x.status|rotulo }}</span></div>
+        <div>
+          {% if x.verificada %}
+            <a class="mono" href="{{ url_for('execucao', eid=x.verificada.id) }}">{{ x.verificada.inicio|data_hora('%d/%m %H:%M') }}</a>
+            <div class="desc-sm">{% if x.verificada.status == 'nada' %}Nada a fazer{% else %}{{ x.verificada.resumo or (situacao(x.verificada)|rotulo) }}{{ ' · ' ~ duracao(x.verificada) if duracao(x.verificada) }}{% endif %}</div>
+          {% else %}<span class="mono">—</span><div class="desc-sm">Nunca executada</div>{% endif %}
+        </div>
+        <div class="mono ink-2">{{ x.proxima }}</div>
+        <div class="right">
+          {% if x.status == 'executando' %}
+            <a class="btn" href="{{ url_for('execucao', eid=x.verificada.id) }}">Executando…</a>
+          {% else %}
+            <button class="btn" popovertarget="executar-{{ x.id }}">
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1.5v9l8-4.5z"/></svg>Executar agora</button>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="dialog" popover id="executar-{{ x.id }}">
+        <h2>Executar {{ x.nome }}</h2>
+        <p class="desc-sm">{{ x.descricao }}</p>
+        <form method="post" action="{{ url_for('executar') }}"
+              onsubmit="var b = this.querySelector('[type=submit]'); b.disabled = true; b.lastChild.textContent = 'Iniciando…'">
+          <input type="hidden" name="rotina" value="{{ x.id }}">
+          {% if 'competencia' in x.opcoes %}
+          <label class="campo">Competência
+            <input type="text" name="competencia" placeholder="mês anterior" pattern="\d{4}-\d{2}|\d{2}/\d{4}">
+            <span class="muted">AAAA-MM ou MM/AAAA; em branco = mês anterior</span></label>
+          {% endif %}
+          {% if 'forcar' in x.opcoes %}<label><input type="checkbox" name="forcar"> Gerar antes do 6º dia útil (não marca como entregue)</label>{% endif %}
+          {% if 'completa' in x.opcoes %}<label><input type="checkbox" name="completa"> Carga completa (baixa todos os chamados de novo)</label>{% endif %}
+          <label><input type="checkbox" name="sem_email"> Sem e-mail</label>
+          <div class="acoes">
+            <button type="button" class="btn" popovertarget="executar-{{ x.id }}" popovertargetaction="hide">Cancelar</button>
+            <button type="submit" class="btn primary"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1.5v9l8-4.5z"/></svg><span>Executar</span></button>
+          </div>
+        </form>
+      </div>
+    {% endfor %}
+  </div></div>
+</section>
+{% endblock %}
+
+{% block rodape %}Atualiza sozinho a cada minuto · portal de acompanhamento das Rotinas BI · rede interna
+<script>
+  // recarrega a cada 60 s, menos com a janela "Executar" aberta
+  setInterval(function () {
+    var aberta = false;
+    try { aberta = !!document.querySelector(':popover-open'); } catch (e) {}
+    if (!aberta) location.reload();
+  }, 60000);
+</script>
 {% endblock %}

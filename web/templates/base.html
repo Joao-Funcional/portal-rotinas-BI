@@ -5,24 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {% block cabeca %}{% endblock %}
   <title>{% block titulo %}Rotinas BI{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
 </head>
 <body>
-<header><div class="faixa">
-  <a class="marca" href="{{ url_for('painel') }}">Rotinas BI</a>
-  <nav>
-    <a href="{{ url_for('painel') }}" class="{{ 'ativo' if request.endpoint == 'painel' }}">Painel</a>
-    <a href="{{ url_for('execucoes') }}" class="{{ 'ativo' if request.endpoint in ('execucoes', 'execucao') }}">Histórico</a>
-    <a href="{{ url_for('log_geral') }}" class="{{ 'ativo' if request.endpoint == 'log_geral' }}">Log</a>
-  </nav>
-</div></header>
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="{{ url_for('painel') }}">Rotinas BI</a>
+    <nav class="tabs" aria-label="Seções">
+      <a class="tab" href="{{ url_for('painel') }}" {{ 'aria-current=page' if request.endpoint == 'painel' }}>Painel</a>
+      <a class="tab" href="{{ url_for('execucoes') }}" {{ 'aria-current=page' if request.endpoint in ('execucoes', 'execucao') }}>Histórico</a>
+      <a class="tab" href="{{ url_for('log_geral') }}" {{ 'aria-current=page' if request.endpoint == 'log_geral' }}>Log</a>
+    </nav>
+    <div class="scheduler"><span class="dot {{ agendador.classe }}"></span>
+      <span>{{ agendador.texto }} · atualizado às <span class="mono">{{ agora.strftime('%H:%M') }}</span></span></div>
+  </div>
+</header>
 <main>
   {% with mensagens = get_flashed_messages(with_categories=true) %}
-    {% if mensagens %}<div class="mensagens">
+    {% if mensagens %}<div class="mensagens" role="status">
       {% for tipo, texto in mensagens %}<div class="mensagem {{ tipo }}">{{ texto }}</div>{% endfor %}
     </div>{% endif %}
   {% endwith %}
   {% block conteudo %}{% endblock %}
 </main>
+<footer>{% block rodape %}Portal de acompanhamento das Rotinas BI · rede interna{% endblock %}</footer>
 </body>
 </html>

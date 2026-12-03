@@ -1,17 +1,17 @@
-{% set lista = linhas if linhas is defined else recentes %}
-<table>
-  <tr><th>Nº</th><th>Rotina</th><th>Status</th><th>Início</th><th>Duração</th><th>Origem</th><th>Resultado</th></tr>
-  {% for e in lista %}
-  <tr>
-    <td><a href="{{ url_for('execucao', eid=e.id) }}">{{ e.id }}</a></td>
-    <td><a href="{{ url_for('execucao', eid=e.id) }}">{{ e.rotina|nome_rotina }}</a></td>
-    <td><span class="selo {{ situacao(e) }}">{{ situacao(e)|rotulo }}</span></td>
-    <td>{{ e.inicio|data_hora }}</td>
-    <td>{{ duracao(e) }}</td>
-    <td class="suave">{{ e.origem }}</td>
-    <td class="detalhe">{{ e.resumo or '' }}</td>
-  </tr>
+<div class="card table"><div class="table-in narrow">
+  <div class="thead cols-history"><div>Nº</div><div>Rotina</div><div>Status</div><div>Início</div><div>Duração</div><div>Origem</div><div>Resultado</div></div>
+  {% for e in linhas %}
+  {% set st = situacao(e) %}
+  <div class="trow cols-history">
+    <a class="mono muted" href="{{ url_for('execucao', eid=e.id) }}">{{ e.id }}</a>
+    <a class="name" href="{{ url_for('execucao', eid=e.id) }}">{{ e.rotina|nome_rotina }}</a>
+    <div><span class="badge {{ st }}"><i></i>{{ st|rotulo }}</span></div>
+    <div class="mono">{{ e.inicio|data_hora }}</div>
+    <div style="font-variant-numeric:tabular-nums">{{ duracao(e) }}</div>
+    <div class="ink-2">{{ e.origem }}</div>
+    <div class="desc-sm {{ 'erro-txt' if st in ('erro', 'interrompida') }}">{{ e.resumo or ('Nada a fazer' if st == 'nada' else '') }}</div>
+  </div>
   {% else %}
-  <tr><td colspan="7" class="suave">Nenhuma execução registrada.</td></tr>
+  <div class="empty">Nenhuma execução encontrada.</div>
   {% endfor %}
-</table>
+</div></div>

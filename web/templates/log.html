@@ -1,15 +1,46 @@
 {% extends "base.html" %}
 {% block titulo %}Log · Rotinas BI{% endblock %}
 {% block conteudo %}
-<h1>Log geral <span class="suave" style="font-size:13px;font-weight:400">últimas 500 linhas de rotinas.log</span></h1>
-<form class="filtros" method="get">
-  <select name="nivel" onchange="this.form.submit()">
-    <option value="">Todos os níveis</option>
-    <option value="ERROR" {{ 'selected' if nivel == 'ERROR' }}>Só erros</option>
-    <option value="WARNING" {{ 'selected' if nivel == 'WARNING' }}>Só avisos</option>
-  </select>
-</form>
-<pre class="log" id="log">{% for l in linhas %}<span class="{{ 'ERROR' if ' ERROR ' in l else ('WARNING' if ' WARNING ' in l else '') }}">{{ l }}</span>
+<div class="stack-16">
+{% if arquivo %}
+  <div class="page-head"><h1>Arquivo rotinas.log</h1><div class="muted" style="font-size:13px">últimas 500 linhas</div></div>
+  <nav class="chips" aria-label="Filtro">
+    <a class="chip" href="{{ url_for('log_geral') }}" aria-current="false">« Eventos do dia</a>
+    {% for n, rotulo in [('', 'Todos os níveis'), ('ERROR', 'Só erros'), ('WARNING', 'Só avisos')] %}
+    <a class="chip" href="{{ url_for('log_geral', ver='arquivo', nivel=n or None) }}" aria-current="{{ 'true' if n == nivel else 'false' }}">{{ rotulo }}</a>
+    {% endfor %}
+  </nav>
+  {% if linhas %}
+  <pre class="log" id="log">{% for l in linhas %}<span class="{{ 'ERROR' if ' ERROR ' in l else ('WARNING' if ' WARNING ' in l else '') }}">{{ l }}</span>
 {% endfor %}</pre>
-<script>var l = document.getElementById('log'); l.scrollTop = l.scrollHeight;</script>
+  <script>var l = document.getElementById('log'); l.scrollTop = l.scrollHeight;</script>
+  {% else %}<div class="card empty">Nenhuma linha.</div>{% endif %}
+{% else %}
+  <div class="page-head">
+    <h1>Log das rotinas · {{ 'hoje' if dia == agora.date() else dia.strftime('%d/%m/%Y') }}</h1>
+    <div class="pager">
+      <a class="chip" href="{{ url_for('log_geral', dia=anterior.isoformat(), nivel='erro' if so_erros else None) }}">‹ {{ anterior.strftime('%d/%m') }}</a>
+      {% if seguinte %}<a class="chip" href="{{ url_for('log_geral', dia=seguinte.isoformat() if seguinte != agora.date() else None, nivel='erro' if so_erros else None) }}">{{ seguinte.strftime('%d/%m') }} ›</a>{% endif %}
+    </div>
+  </div>
+  <nav class="chips" aria-label="Filtro">
+    <a class="chip" href="{{ url_for('log_geral', dia=dia.isoformat()) }}" aria-current="{{ 'false' if so_erros else 'true' }}">Todos</a>
+    <a class="chip" href="{{ url_for('log_geral', dia=dia.isoformat(), nivel='erro') }}" aria-current="{{ 'true' if so_erros else 'false' }}">Só erros</a>
+    <a class="chip" href="{{ url_for('log_geral', ver='arquivo') }}" aria-current="false">Arquivo rotinas.log</a>
+  </nav>
+  <div class="card table"><div class="log-in">
+    {% for x in eventos %}
+    <a class="log-row" href="{{ url_for('execucao', eid=x.id) }}">
+      <div class="log-time mono">{{ x.hora }}</div>
+      <span class="log-level {{ x.nivel }}">{{ x.nivel }}</span>
+      <div class="log-routine">{{ x.rotina|nome_rotina }}</div>
+      <div class="log-msg">{{ x.msg }}</div>
+    </a>
+    {% else %}
+    <div class="empty">{{ 'Nenhum erro registrado neste dia.' if so_erros else 'Nenhuma execução neste dia.' }}</div>
+    {% endfor %}
+  </div></div>
+  <div class="muted" style="font-size:13px">Mais recentes primeiro. Clique numa linha para ver as entregas e o log completo da execução.</div>
+{% endif %}
+</div>
 {% endblock %}
