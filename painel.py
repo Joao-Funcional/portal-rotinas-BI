@@ -41,7 +41,8 @@ ROTINAS = {
                        opcoes=["competencia", "forcar"], horarios=["06:45"]),
     "gestta-historico": dict(nome="Gestta histórico", tarefa=None, args=["gestta", "--modo", "historico"],
                              grupo="Semestrais",
-                             descricao="Acrescenta o semestre anterior ao histórico (só manual; não duplica).",
+                             descricao="Acrescenta o semestre anterior ao histórico (roda dentro da Gestta "
+                                       "completa; não duplica).",
                              opcoes=[], horarios=[]),
 }
 MENSAIS = ("satisfacao", "volumetria")
@@ -119,10 +120,19 @@ def horarios(rid: str) -> list[str]:
     return sorted((tarefas().get(r["tarefa"]) or {}).get("Horarios") or r["horarios"])
 
 
+def proximo_historico(agora: datetime) -> datetime:
+    """O histórico não tem tarefa própria: roda na Gestta completa (07:00) de 01/01 e 01/07, com o dia 2
+    de repescagem (JANELA_HISTORICO_DIAS em rotinas/gestta.py)."""
+    return min(d for ano in (agora.year, agora.year + 1) for mes in (1, 7)
+               if (d := datetime(ano, mes, 1, 7, 0)) > agora)
+
+
 def frequencia(rid: str) -> str:
     h = horarios(rid)
+    if rid == "gestta-historico":
+        return "Semestral · 01/01 e 01/07"
     if not ROTINAS[rid]["tarefa"]:
-        return "Semestral · só manual"
+        return "Só manual"
     if len(h) > 1:
         return f"{len(h)} vezes ao dia"
     return f"{'Mensal · verifica' if rid in MENSAIS else 'Diária ·'} {h[0] if h else '?'}"
@@ -161,11 +171,10 @@ def entregas(hoje: date) -> dict[str, dict]:
             c = dict(status="pendente", titulo="Ainda não entregue", partes=[False],
                      legenda=f"Competência {comp} · o Agendador tenta todos os dias até entregar")
         cartoes[rid] = dict(c, nome=ROTINAS[rid]["nome"], descricao=ROTINAS[rid]["descricao"], competencia=comp)
-    janela = hoje if hoje.month in (1, 7) and hoje.day <= 2 else \
-        date(hoje.year, 7, 1) if hoje.month < 7 else date(hoje.year + 1, 1, 1)
+    proximo = proximo_historico(datetime.combine(hoje, datetime.now().time()))
     cartoes["gestta-historico"] = dict(
-        nome="Gestta histórico", status="aguardando", partes=[False], titulo=f"Próxima janela: {janela:%m/%Y}",
-        legenda="Semestral · automático na Gestta completa nos dias 1 e 2 de jan e jul",
+        nome="Gestta histórico", status="aguardando", partes=[False], titulo=f"Próxima: {proximo:%d/%m/%Y}",
+        legenda="Semestral · 01/01 e 01/07 às 07:00, na Gestta completa (dia 2 repete se falhar)",
         descricao="Acrescenta o semestre anterior ao histórico. Não duplica; também pode ser executado à mão.")
     return cartoes
 
@@ -210,11 +219,18 @@ def painel():
             x["status"] = st_ultima
         elif x["id"] in MENSAIS:
             x["status"] = cartoes[x["id"]]["status"]
+        elif x["id"] == "gestta-historico":
+            x["status"] = "ok" if st_ultima else "aguardando"
         else:
             x["status"] = "ok" if st_ultima else "manual" if not x["tarefa"] else "sem"
         info = x["tarefa_info"]
-        x["proxima"] = ("Sem agendamento" if not x["tarefa"] else "Desabilitada" if info and info["Estado"] == "Disabled"
-                        else (info or {}).get("Proxima") or "—")
+        if x["id"] == "gestta-historico":              # segue a tarefa da Gestta completa
+            info = agenda.get(ROTINAS["gestta-completa"]["tarefa"])
+            x["proxima"] = "Desabilitada" if info and info["Estado"] == "Disabled" else \
+                f"{proximo_historico(agora):%d/%m/%Y %H:%M}"
+        else:
+            x["proxima"] = ("Sem agendamento" if not x["tarefa"] else "Desabilitada"
+                            if info and info["Estado"] == "Disabled" else (info or {}).get("Proxima") or "—")
 
     # agenda de hoje: execuções reais + horários agendados ainda por vir (ou que passaram sem rodar)
     linhas = []
