@@ -3,7 +3,7 @@ Portal web das Rotinas BI: acompanha as execuções e permite executar/reprocess
 
     python painel.py            (http://<servidor>:<portal.porta do config.yaml>, só na rede interna)
 
-Senha de acesso: variável de ambiente PORTAL_SENHA. O agendamento continua no Agendador de Tarefas
+Sem login (só acompanhamento, na rede interna). O agendamento continua no Agendador de Tarefas
 (agendar.ps1); o portal lê o histórico gravado pelo executar.py (nucleo/historico.py) e o estado das tarefas.
 """
 import json
@@ -13,11 +13,9 @@ import subprocess
 import sys
 import time
 from datetime import date, datetime, timedelta
-from functools import wraps
 
-from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask import Flask, flash, redirect, render_template, request, url_for
 
-from conectores.onvio_auth import variavel_ambiente
 from nucleo import calendario, historico
 from nucleo.config import CONFIG, DADOS, LOGS, RAIZ
 
@@ -43,11 +41,10 @@ STATUS = {"ok": "OK", "atencao": "Atenção", "erro": "Erro", "nada": "Sem açã
           "interrompida": "Interrompida", "sem_dados": "Sem dados", "pulado": "Não executado", "aviso": "Aviso"}
 
 app = Flask(__name__, template_folder="web/templates", static_folder="web/static")
-_chave = DADOS / "portal.chave"
+_chave = DADOS / "portal.chave"                      # assina as mensagens de aviso da tela
 if not _chave.exists():
     _chave.write_text(secrets.token_hex(32), encoding="utf-8")
 app.secret_key = _chave.read_text(encoding="utf-8").strip()
-app.permanent_session_lifetime = timedelta(hours=12)
 
 
 # ------------------------------ apoio ------------------------------
@@ -123,38 +120,8 @@ def pendencias() -> list[dict]:
     return itens
 
 
-def exige_login(fn):
-    @wraps(fn)
-    def interno(*a, **kw):
-        if not session.get("ok"):
-            return redirect(url_for("entrar", proximo=request.path))
-        return fn(*a, **kw)
-    return interno
-
-
 # ------------------------------ páginas ------------------------------
-@app.route("/entrar", methods=["GET", "POST"])
-def entrar():
-    senha = variavel_ambiente("PORTAL_SENHA")
-    if request.method == "POST":
-        time.sleep(1)                                   # freia tentativas repetidas
-        if senha and secrets.compare_digest(request.form.get("senha", ""), senha):
-            session.permanent = True
-            session["ok"] = True
-            proximo = request.args.get("proximo", "/")
-            return redirect(proximo if proximo.startswith("/") and not proximo.startswith("//") else "/")
-        flash("Senha incorreta.", "erro")
-    return render_template("entrar.html", sem_senha=not senha)
-
-
-@app.route("/sair")
-def sair():
-    session.clear()
-    return redirect(url_for("entrar"))
-
-
 @app.route("/")
-@exige_login
 def painel():
     agenda = tarefas()
     cartoes = []
@@ -173,7 +140,6 @@ def painel():
 
 
 @app.route("/execucoes")
-@exige_login
 def execucoes():
     rotina, status = request.args.get("rotina", ""), request.args.get("status", "")
     todas = request.args.get("todas") == "1"
@@ -196,7 +162,6 @@ def execucoes():
 
 
 @app.route("/execucoes/<int:eid>")
-@exige_login
 def execucao(eid: int):
     with historico.conectar() as c:
         e = c.execute("SELECT * FROM execucoes WHERE id = ?", (eid,)).fetchone()
@@ -213,7 +178,6 @@ def execucao(eid: int):
 
 
 @app.route("/executar", methods=["POST"])
-@exige_login
 def executar():
     rid = request.form.get("rotina", "")
     r = ROTINAS.get(rid)
@@ -255,7 +219,6 @@ def executar():
 
 
 @app.route("/log")
-@exige_login
 def log_geral():
     nivel = request.args.get("nivel", "")
     arquivo = LOGS / "rotinas.log"

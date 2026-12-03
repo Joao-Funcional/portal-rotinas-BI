@@ -26,12 +26,11 @@ Atualizar depois: `git pull` na mesma pasta.
 | `GESTTA_USUARIO`, `GESTTA_SENHA` | login no Onvio/Gestta |
 | `SMTP_HOST`, `SMTP_PORTA`, `SMTP_USUARIO`, `SMTP_SENHA`, `SMTP_REMETENTE` | e-mails de resultado (`SMTP_REMETENTE`: remetente autorizado na conta SMTP, `suporte@funcional.com`) |
 | `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET` | envio ao SharePoint (app "Portal Rotinas BI") |
-| `PORTAL_SENHA` | senha de acesso ao portal web |
 
 Nunca vão para o repositório: `dados/` (sessão do Onvio) e `descoberta/` (capturas com dados de clientes).
 
 ## Portal web
-`http://<servidor>:8080` (porta em `portal.porta` do `config.yaml`), só na rede interna, com a senha `PORTAL_SENHA`.
+`http://<servidor>:8080` (porta em `portal.porta` do `config.yaml`), só na rede interna, sem login (é só para acompanhar as rotinas).
 - **Painel:** cada rotina com a última execução, o resultado, a próxima execução no Agendador, a situação das
   competências mensais e o botão "Executar agora" (com competência, forçar, carga completa e sem e-mail).
 - **Histórico:** todas as execuções, com filtro por rotina e status; cada uma mostra as entregas (com link do

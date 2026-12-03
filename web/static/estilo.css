@@ -51,7 +51,5 @@ pre.log .ERROR { color: #ff8a80; } pre.log .WARNING { color: #ffd54f; }
 .filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; font-size: 13px; }
 .filtros select { padding: 5px 8px; border-radius: 6px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); }
 .paginas { margin-top: 12px; display: flex; gap: 14px; }
-.entrar { max-width: 340px; margin: 80px auto; }
-.entrar input { width: 100%; padding: 8px 10px; margin: 10px 0; border: 1px solid var(--borda); border-radius: 6px; background: var(--fundo); color: var(--texto); }
 .suave { color: var(--suave); }
 @media (max-width: 640px) { .grade { grid-template-columns: 1fr; } th:nth-child(n+5), td:nth-child(n+5) { display: none; } }

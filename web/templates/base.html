@@ -8,7 +8,6 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
 </head>
 <body>
-{% if session.get('ok') %}
 <header><div class="faixa">
   <a class="marca" href="{{ url_for('painel') }}">Rotinas BI</a>
   <nav>
@@ -16,9 +15,7 @@
     <a href="{{ url_for('execucoes') }}" class="{{ 'ativo' if request.endpoint in ('execucoes', 'execucao') }}">Histórico</a>
     <a href="{{ url_for('log_geral') }}" class="{{ 'ativo' if request.endpoint == 'log_geral' }}">Log</a>
   </nav>
-  <a href="{{ url_for('sair') }}" class="suave">Sair</a>
 </div></header>
-{% endif %}
 <main>
   {% with mensagens = get_flashed_messages(with_categories=true) %}
     {% if mensagens %}<div class="mensagens">

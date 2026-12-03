@@ -31,4 +31,4 @@ gestta:
   atividades: BI_ATIVIDADES        # dentro de sharepoint.raiz ("Fontes de Dados")
   guias: BI_MONITOR_GUIAS
 portal:
-  porta: 8080                      # http://<servidor>:8080 na rede interna; senha na variável PORTAL_SENHA
+  porta: 8080                      # http://<servidor>:8080, só na rede interna, sem login
